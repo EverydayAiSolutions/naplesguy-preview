@@ -1,0 +1,971 @@
+<!doctype html>
+<html lang="en-US" class="no-js">
+<head>
+<meta name='impact-site-verification' value='b6f1e7d4-0a29-4e18-b441-04e8b940f89b'>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- ng-site-updates 1.0.0 -->
+<script id="ng-r106-recaptcha">
+(function (w, d) {
+  'use strict';
+  if (w.__ngR106) { return; }
+  var held = [], released = false, loading = false, waiters = [], near = false, idleT = 0, io = null;
+  var isRc = function (u) { u = String(u || ''); return /(?:google\.com|recaptcha\.net)\/recaptcha\//i.test(u) || /gstatic\.com\/recaptcha\//i.test(u); };
+  var P = w.HTMLScriptElement && HTMLScriptElement.prototype;
+  var sd = P && Object.getOwnPropertyDescriptor(P, 'src');
+  var sa = Element.prototype.setAttribute;
+  if (!sd || !sd.set || !sd.get) { w.__ngR106 = { released: true, unsupported: true }; return; }
+  var mark = function (el, v) { try { sa.call(el, 'data-ng-r106-rc', String(v)); } catch (e) {} if (held.indexOf(el) < 0) { held.push(el); } };
+  try {
+    Object.defineProperty(P, 'src', { configurable: true, enumerable: sd.enumerable, get: function () { return sd.get.call(this); },
+      set: function (v) { if (!released && isRc(v)) { mark(this, v); return; } sd.set.call(this, v); } });
+    Element.prototype.setAttribute = function (n, v) {
+      if (!released && this instanceof HTMLScriptElement && String(n).toLowerCase() === 'src' && isRc(v)) { mark(this, v); return; }
+      return sa.call(this, n, v);
+    };
+  } catch (e) { w.__ngR106 = { released: true, unsupported: true }; return; }
+
+  var ready = function () { return !!(w.grecaptcha && w.grecaptcha.getResponse); };
+  var flush = function () { var q = waiters; waiters = []; q.forEach(function (f) { try { f(); } catch (e) {} }); };
+  var release = function () {
+    if (released) { return; }
+    released = true;
+    if (io) { try { io.disconnect(); } catch (e) {} }
+    held.forEach(function (s) {
+      var u = s.getAttribute('data-ng-r106-rc');
+      if (!u) { return; }
+      s.removeAttribute('data-ng-r106-rc');
+      loading = true;
+      s.addEventListener('load', function () { setTimeout(flushWhenReady, 0); });
+      sd.set.call(s, u);
+    });
+    held = [];
+    if (!loading) { setTimeout(flush, 0); }
+  };
+  var flushWhenReady = function (n) {
+    n = n || 0;
+    if (ready() || n > 100) { flush(); return; }
+    setTimeout(function () { flushWhenReady(n + 1); }, 50);
+  };
+
+  var FORM = '.ml-embedded, .ml-form-embedWrapper, .ml-subscribe-form, form[class*="ml-"], .g-recaptcha, .ml-form-recaptcha, .tng-ml, .r42-ml-slot, .ng98-signup-f';
+  var onFormTouch = function (e) {
+    var t = e.target;
+    if (t && t.nodeType !== 1) { t = t.parentElement; }
+    if (t && t.closest && t.closest(FORM)) { release(); }
+  };
+  ['focusin', 'pointerdown', 'touchstart', 'keydown', 'mousedown'].forEach(function (ev) {
+    d.addEventListener(ev, onFormTouch, { capture: true, passive: true });
+  });
+
+  /* On screen + scroll idle: load it then, so it is ready before the visitor reaches the checkbox,
+     but never while the page is still moving. */
+  var idleLoad = function () {
+    clearTimeout(idleT);
+    idleT = setTimeout(function () { if (near) { release(); } }, 1200);
+  };
+  w.addEventListener('scroll', function () { if (!released && near) { idleLoad(); } }, { passive: true });
+  var watch = function () {
+    var slots = d.querySelectorAll('.ml-embedded, .g-recaptcha');
+    if (!slots.length || !('IntersectionObserver' in w)) { return; }
+    io = new IntersectionObserver(function (es) {
+      for (var i = 0; i < es.length; i++) {
+        if (es[i].isIntersecting) { near = true; idleLoad(); }
+        else if (es.length === 1) { near = false; }
+      }
+    }, { rootMargin: '200px 0px' });
+    for (var j = 0; j < slots.length; j++) { io.observe(slots[j]); }
+  };
+  /* MailerLite renders its forms after its script loads, so look again when the DOM changes (cheap, stops after release). */
+  var mo = null, moT = 0;
+  if ('MutationObserver' in w) {
+    mo = new MutationObserver(function () {
+      if (released) { mo.disconnect(); return; }
+      clearTimeout(moT);
+      moT = setTimeout(function () { if (io) { io.disconnect(); } watch(); }, 300);
+    });
+  }
+  var start = function () { watch(); if (mo && !released) { mo.observe(d.documentElement, { childList: true, subtree: true }); } };
+  if (d.readyState === 'loading') { d.addEventListener('DOMContentLoaded', start); } else { start(); }
+
+  /* Submitting a MailerLite form before reCAPTCHA is ready: wait for it, then submit again. */
+  d.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (!f || !f.querySelector || released && ready()) { return; }
+    if (!f.querySelector('.g-recaptcha') && !(f.closest && f.closest('.ml-embedded, .ml-form-embedWrapper'))) { return; }
+    if (f.getAttribute('data-ng-r106-go') === '1') { f.removeAttribute('data-ng-r106-go'); return; }
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    var btn = f.querySelector('button[type=submit], input[type=submit]');
+    waiters.push(function () {
+      f.setAttribute('data-ng-r106-go', '1');
+      if (typeof f.requestSubmit === 'function') { try { f.requestSubmit(btn && btn.tagName === 'BUTTON' ? btn : undefined); return; } catch (x) {} }
+      if (btn) { btn.click(); }
+    });
+    release();
+    setTimeout(function () { if (waiters.length && !loading) { flush(); } }, 4000);
+    setTimeout(flush, 12000);
+  }, true);
+
+  w.__ngR106 = { release: release, held: function () { return held.length; }, isReleased: function () { return released; } };
+})(window, document);
+</script>
+	<meta name='robots' content='noindex, nofollow' />
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-G0R73LGVCZ');(function(w,d){var u='https://www.googletagmanager.com/gtag/js?id=G-G0R73LGVCZ',x=0;function g(){if(x)return;x=1;var s=d.createElement('script');s.async=true;s.src=u;d.head.appendChild(s);}function l(){if('requestIdleCallback' in w)requestIdleCallback(g,{timeout:1500});else setTimeout(g,300);}if(d.readyState==='complete')l();else{w.addEventListener('load',l);setTimeout(g,6000);}['pointerdown','keydown','touchstart'].forEach(function(e){w.addEventListener(e,g,{once:true,passive:true});});})(window,document);</script>
+<script id="ng-engage">(function(w,d){var q=[],on=0,ev=['pointerdown','keydown','touchstart'],o={passive:true,capture:true};function go(e){if(on||(e&&e.type==='scroll'&&e.target!==d&&e.target!==w))return;on=1;d.documentElement.classList.add('ng-eng');ev.forEach(function(e){w.removeEventListener(e,go,o);});var f;while((f=q.shift())){try{f();}catch(x){}}}w.ngEngage=function(f){if(on)setTimeout(f,0);else q.push(f);};ev.forEach(function(e){w.addEventListener(e,go,o);});w.addEventListener('load',function(){setTimeout(function(){go();},15000);});})(window,document);</script>
+<style id="ng-engage-css">html:not(.ng-eng) .lx-hero .ph img,html:not(.ng-eng) .hs-hero .ph img{animation-play-state:paused!important}</style>
+<style id="ng-snap-fix">.hs-a-grid.is-car,.aj-wk-list,#tng-hub .sx-row,#tng-hub .sx-pills-in,.ng-tcar-track,.cu-links,.op-grid{scroll-behavior:auto!important}</style>
+<link rel="preload" href="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/fonts/jost-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/fonts/cormorant-garamond-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" as="image" href="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/hero-family-multigen-beach-1600w.webp" imagesrcset="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/hero-family-multigen-beach-400w.webp 400w, https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/hero-family-multigen-beach-800w.webp 800w, https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/hero-family-multigen-beach-1200w.webp 1200w, https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/hero-family-multigen-beach-1600w.webp 1600w" imagesizes="100vw" fetchpriority="high">
+<style id="ng-fonts">@font-face{font-family:"Cormorant Garamond";src:url("https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/fonts/cormorant-garamond-latin.woff2") format("woff2"),url("https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/fonts/cormorant-garamond-latin.woff") format("woff");font-weight:300 700;font-style:normal;font-display:swap}@font-face{font-family:"Cormorant Garamond";src:url("https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/fonts/cormorant-garamond-italic-latin.woff2") format("woff2"),url("https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/fonts/cormorant-garamond-italic-latin.woff") format("woff");font-weight:300 700;font-style:italic;font-display:swap}@font-face{font-family:Jost;src:url("https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/fonts/jost-latin.woff2") format("woff2"),url("https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/fonts/jost-latin.woff") format("woff");font-weight:100 900;font-style:normal;font-display:swap}h1,h2,h3,h4,.serif,footer.lux.brandf{font-family:"Cormorant Garamond",Cormorant,serif}</style>
+<link rel="icon" href="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/logo-no-senior-resources.png" type="image/png">
+<script>(function(){var b="2026-12-14-strip-r105.202612140818",u="https:\/\/thenaplesguy.com\/wp-content\/themes\/hello-naplesguy\/assets\/build.json?nocache=1";if(!window.fetch)return;function c(){fetch(u+'&t='+Date.now(),{cache:'no-store',credentials:'omit'}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.b||d.b===b)return;var k='ng-build-'+d.b;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){return}location.reload()}).catch(function(){})}if(document.readyState==='complete'){c()}else{window.addEventListener('load',c)}window.addEventListener('pageshow',function(e){if(e.persisted)c()})})();</script>
+<script>try{if(!sessionStorage.getItem("ng_land"))sessionStorage.setItem("ng_land",location.pathname+location.search);}catch(e){}</script>
+<!-- This site is optimized with the Yoast SEO plugin v29.1 - https://yoast.com/product/yoast-seo-wordpress/ -->
+	<title>Simpler Homepage Preview | The Naples Guy</title>
+	<meta name="description" content="Family events, camps and classes, senior living help, and neighborhoods and real estate in Naples, FL, from Jeff Silberman, The Naples Guy." />
+	
+	<meta property="og:locale" content="en_US" />
+	<meta property="og:type" content="website" />
+	<meta property="og:title" content="The Naples Guy: Naples Resource Guide for Family, Seniors &amp; Homes" />
+	<meta property="og:description" content="Family events, camps and classes, senior living help, and neighborhoods and real estate in Naples, FL, from Jeff Silberman, The Naples Guy." />
+	<meta property="og:url" content="https://thenaplesguy.com/" />
+	<meta property="og:site_name" content="The Naples Guy" />
+	<meta property="article:modified_time" content="2026-11-17T00:47:50+00:00" />
+	<meta property="og:image" content="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/hero-aerial-palms-turquoise.webp" />
+	<meta property="og:image:width" content="1200" />
+	<meta property="og:image:height" content="630" /><meta property="og:image" content="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/hero-aerial-palms-turquoise.webp" />
+	<meta property="og:image:width" content="1200" />
+	<meta property="og:image:height" content="630" />
+	<meta name="twitter:card" content="summary_large_image" />
+	<meta name="twitter:title" content="The Naples Guy: Naples Resource Guide for Family, Seniors &amp; Homes" />
+	<meta name="twitter:description" content="Family events, camps and classes, senior living help, and neighborhoods and real estate in Naples, FL, from Jeff Silberman, The Naples Guy." />
+	<meta name="twitter:image" content="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/hero-aerial-palms-turquoise.webp" />
+	<!-- / Yoast SEO plugin. -->
+
+
+<link rel='dns-prefetch' href='//www.googletagmanager.com' />
+<link rel="alternate" type="application/rss+xml" title="The Naples Guy &raquo; Feed" href="https://thenaplesguy.com/feed/" />
+<link rel="alternate" type="application/rss+xml" title="The Naples Guy &raquo; Comments Feed" href="https://thenaplesguy.com/comments/feed/" />
+<link rel="alternate" type="text/calendar" title="The Naples Guy &raquo; iCal Feed" href="https://thenaplesguy.com/events/?ical=1" />
+<script id="ng-clarity">(function(c,l,a,r,i){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments);};(c.ngEngage||function(f){f();})(function(){var t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i+"?ref=wordpress";var y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);});})(window,document,"clarity","script","zkp49ygn31");</script>
+<link rel="manifest" href="/manifest.webmanifest?b=2026-12-14-strip-r105.202612140818">
+<meta name="theme-color" content="#F7F3EC">
+<link rel="apple-touch-icon" sizes="180x180" href="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/pwa/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="dns-prefetch" href="//api.weather.gov">
+<link rel="alternate" title="oEmbed (JSON)" type="application/json+oembed" href="https://thenaplesguy.com/wp-json/oembed/1.0/embed?url=https%3A%2F%2Fthenaplesguy.com%2F" />
+<link rel="alternate" title="oEmbed (XML)" type="text/xml+oembed" href="https://thenaplesguy.com/wp-json/oembed/1.0/embed?url=https%3A%2F%2Fthenaplesguy.com%2F&#038;format=xml" />
+<script>
+(function(w){
+  if (w.ml && w.ml.q) { return; }
+  w.ml=w.ml||function(){(w.ml.q=w.ml.q||[]).push(arguments);};
+  ml('account','2788632');
+})(window);
+</script>
+	<style id="wp-img-auto-sizes-contain-inline-css">
+img:is([sizes=auto i],[sizes^="auto," i]){contain-intrinsic-size:3000px 1500px}
+/*# sourceURL=wp-img-auto-sizes-contain-inline-css */
+</style>
+<style id="site-designer-shared-pattern-classes-inline-css">
+/* Essential scroll-link rules also ship here for sites with older stored kit CSS.
+ * SYNC with SCROLL_INDICATOR_CSS in API/native-ui globalKitCss.ts. */
+.dsgo-scroll-indicator-link a{display:inline-block;color:inherit;text-decoration:inherit;}
+.dsgo-scroll-indicator-link.dsgo-scroll-indicator-hidden:not(.editor-styles-wrapper *){display:none;}
+/* Dark cover/section overlay + on-dark text. */
+body .wp-site-blocks .is-style-overlay-dark .wp-block-cover__background { background-color: var(--wp--preset--color--base-3); color: var(--wp--preset--color--contrast-3); }
+.wp-block-cover.is-style-overlay-dark .wp-block-cover__background.has-background-dim { opacity: 0.50 !important; }
+:is(.wp-block-designsetgo-section, .wp-block-designsetgo-scroll-slides).is-style-overlay-dark { --dsgo-overlay-color: var(--wp--preset--color--base-3); --dsgo-overlay-opacity: 0.50; color: var(--wp--preset--color--contrast-3); }
+.dsgo-image-accordion-item.is-style-overlay-dark { --dsgo-overlay-color: var(--wp--preset--color--base-3); }
+.wp-block-group.has-background.is-style-overlay-dark { box-shadow: inset 0 0 0 9999px color-mix(in srgb, var(--wp--preset--color--base-3) 50%, transparent); }
+body .wp-site-blocks .is-style-overlay-dark, body .wp-site-blocks .is-style-on-dark { --dsgo-text-color: var(--wp--preset--color--contrast-3); color: var(--wp--preset--color--contrast-3) !important; }
+body .wp-site-blocks .is-style-overlay-dark :is(h1,h2,h3,h4,h5,h6,p,li,blockquote,cite), body .wp-site-blocks .is-style-on-dark :is(h1,h2,h3,h4,h5,h6,p,li,blockquote,cite) { color: var(--wp--preset--color--contrast-3) !important; }
+
+/* Solid dark section background + light text. */
+.is-style-bg-dark { background-color: var(--wp--preset--color--contrast); color: var(--wp--preset--color--base); }
+.is-style-bg-dark a { color: var(--wp--preset--color--base); }
+/*# sourceURL=site-designer-shared-pattern-classes-inline-css */
+</style>
+<style id="global-styles-inline-css">
+:root{--wp--preset--aspect-ratio--square: 1;--wp--preset--aspect-ratio--4-3: 4/3;--wp--preset--aspect-ratio--3-4: 3/4;--wp--preset--aspect-ratio--3-2: 3/2;--wp--preset--aspect-ratio--2-3: 2/3;--wp--preset--aspect-ratio--16-9: 16/9;--wp--preset--aspect-ratio--9-16: 9/16;--wp--preset--color--black: #000000;--wp--preset--color--cyan-bluish-gray: #abb8c3;--wp--preset--color--white: #ffffff;--wp--preset--color--pale-pink: #f78da7;--wp--preset--color--vivid-red: #cf2e2e;--wp--preset--color--luminous-vivid-orange: #ff6900;--wp--preset--color--luminous-vivid-amber: #fcb900;--wp--preset--color--light-green-cyan: #7bdcb5;--wp--preset--color--vivid-green-cyan: #00d084;--wp--preset--color--pale-cyan-blue: #8ed1fc;--wp--preset--color--vivid-cyan-blue: #0693e3;--wp--preset--color--vivid-purple: #9b51e0;--wp--preset--gradient--vivid-cyan-blue-to-vivid-purple: linear-gradient(135deg,rgb(6,147,227) 0%,rgb(155,81,224) 100%);--wp--preset--gradient--light-green-cyan-to-vivid-green-cyan: linear-gradient(135deg,rgb(122,220,180) 0%,rgb(0,208,130) 100%);--wp--preset--gradient--luminous-vivid-amber-to-luminous-vivid-orange: linear-gradient(135deg,rgb(252,185,0) 0%,rgb(255,105,0) 100%);--wp--preset--gradient--luminous-vivid-orange-to-vivid-red: linear-gradient(135deg,rgb(255,105,0) 0%,rgb(207,46,46) 100%);--wp--preset--gradient--very-light-gray-to-cyan-bluish-gray: linear-gradient(135deg,rgb(238,238,238) 0%,rgb(169,184,195) 100%);--wp--preset--gradient--cool-to-warm-spectrum: linear-gradient(135deg,rgb(74,234,220) 0%,rgb(151,120,209) 20%,rgb(207,42,186) 40%,rgb(238,44,130) 60%,rgb(251,105,98) 80%,rgb(254,248,76) 100%);--wp--preset--gradient--blush-light-purple: linear-gradient(135deg,rgb(255,206,236) 0%,rgb(152,150,240) 100%);--wp--preset--gradient--blush-bordeaux: linear-gradient(135deg,rgb(254,205,165) 0%,rgb(254,45,45) 50%,rgb(107,0,62) 100%);--wp--preset--gradient--luminous-dusk: linear-gradient(135deg,rgb(255,203,112) 0%,rgb(199,81,192) 50%,rgb(65,88,208) 100%);--wp--preset--gradient--pale-ocean: linear-gradient(135deg,rgb(255,245,203) 0%,rgb(182,227,212) 50%,rgb(51,167,181) 100%);--wp--preset--gradient--electric-grass: linear-gradient(135deg,rgb(202,248,128) 0%,rgb(113,206,126) 100%);--wp--preset--gradient--midnight: linear-gradient(135deg,rgb(2,3,129) 0%,rgb(40,116,252) 100%);--wp--preset--font-size--small: 13px;--wp--preset--font-size--medium: 20px;--wp--preset--font-size--large: 36px;--wp--preset--font-size--x-large: 42px;--wp--preset--spacing--20: 0.44rem;--wp--preset--spacing--30: 0.67rem;--wp--preset--spacing--40: 1rem;--wp--preset--spacing--50: 1.5rem;--wp--preset--spacing--60: 2.25rem;--wp--preset--spacing--70: 3.38rem;--wp--preset--spacing--80: 5.06rem;--wp--preset--shadow--natural: 6px 6px 9px rgba(0, 0, 0, 0.2);--wp--preset--shadow--deep: 12px 12px 50px rgba(0, 0, 0, 0.4);--wp--preset--shadow--sharp: 6px 6px 0px rgba(0, 0, 0, 0.2);--wp--preset--shadow--outlined: 6px 6px 0px -3px rgb(255, 255, 255), 6px 6px rgb(0, 0, 0);--wp--preset--shadow--crisp: 6px 6px 0px rgb(0, 0, 0);}.wp-block-button{--wp--preset--dimension--25: 25%;--wp--preset--dimension--50: 50%;--wp--preset--dimension--75: 75%;--wp--preset--dimension--100: 100%;}:root { --wp--style--global--content-size: 800px;--wp--style--global--wide-size: 1200px; }:where(body) { margin: 0; }.wp-site-blocks > .alignleft { float: left; margin-right: 2em; }.wp-site-blocks > .alignright { float: right; margin-left: 2em; }.wp-site-blocks > .aligncenter { justify-content: center; margin-left: auto; margin-right: auto; }:where(.wp-site-blocks) > * { margin-block-start: 24px; margin-block-end: 0; }:where(.wp-site-blocks) > :first-child { margin-block-start: 0; }:where(.wp-site-blocks) > :last-child { margin-block-end: 0; }:root { --wp--style--block-gap: 24px; }:root :where(.is-layout-flow) > :first-child{margin-block-start: 0;}:root :where(.is-layout-flow) > :last-child{margin-block-end: 0;}:root :where(.is-layout-flow) > *{margin-block-start: 24px;margin-block-end: 0;}:root :where(.is-layout-constrained) > :first-child{margin-block-start: 0;}:root :where(.is-layout-constrained) > :last-child{margin-block-end: 0;}:root :where(.is-layout-constrained) > *{margin-block-start: 24px;margin-block-end: 0;}:root :where(.is-layout-flex){gap: 24px;}:root :where(.is-layout-grid){gap: 24px;}.is-layout-flow > .alignleft{float: left;margin-inline-start: 0;margin-inline-end: 2em;}.is-layout-flow > .alignright{float: right;margin-inline-start: 2em;margin-inline-end: 0;}.is-layout-flow > .aligncenter{margin-left: auto !important;margin-right: auto !important;}.is-layout-constrained > .alignleft{float: left;margin-inline-start: 0;margin-inline-end: 2em;}.is-layout-constrained > .alignright{float: right;margin-inline-start: 2em;margin-inline-end: 0;}.is-layout-constrained > .aligncenter{margin-left: auto !important;margin-right: auto !important;}.is-layout-constrained > :where(:not(.alignleft):not(.alignright):not(.alignfull)){max-width: var(--wp--style--global--content-size);margin-left: auto !important;margin-right: auto !important;}.is-layout-constrained > .alignwide{max-width: var(--wp--style--global--wide-size);}body .is-layout-flex{display: flex;}.is-layout-flex{flex-wrap: wrap;align-items: center;}.is-layout-flex > :is(*, div){margin: 0;}body .is-layout-grid{display: grid;}.is-layout-grid > :is(*, div){margin: 0;}body{padding-top: 0px;padding-right: 0px;padding-bottom: 0px;padding-left: 0px;}:root :where(.wp-element-button, .wp-block-button__link){background-color: #32373c;border-width: 0;color: #fff;font-family: inherit;font-size: inherit;font-style: inherit;font-weight: inherit;letter-spacing: inherit;line-height: inherit;padding-top: calc(0.667em + 2px);padding-right: calc(1.333em + 2px);padding-bottom: calc(0.667em + 2px);padding-left: calc(1.333em + 2px);text-decoration: none;text-transform: inherit;}.has-black-color{color: var(--wp--preset--color--black) !important;}.has-cyan-bluish-gray-color{color: var(--wp--preset--color--cyan-bluish-gray) !important;}.has-white-color{color: var(--wp--preset--color--white) !important;}.has-pale-pink-color{color: var(--wp--preset--color--pale-pink) !important;}.has-vivid-red-color{color: var(--wp--preset--color--vivid-red) !important;}.has-luminous-vivid-orange-color{color: var(--wp--preset--color--luminous-vivid-orange) !important;}.has-luminous-vivid-amber-color{color: var(--wp--preset--color--luminous-vivid-amber) !important;}.has-light-green-cyan-color{color: var(--wp--preset--color--light-green-cyan) !important;}.has-vivid-green-cyan-color{color: var(--wp--preset--color--vivid-green-cyan) !important;}.has-pale-cyan-blue-color{color: var(--wp--preset--color--pale-cyan-blue) !important;}.has-vivid-cyan-blue-color{color: var(--wp--preset--color--vivid-cyan-blue) !important;}.has-vivid-purple-color{color: var(--wp--preset--color--vivid-purple) !important;}.has-black-background-color{background-color: var(--wp--preset--color--black) !important;}.has-cyan-bluish-gray-background-color{background-color: var(--wp--preset--color--cyan-bluish-gray) !important;}.has-white-background-color{background-color: var(--wp--preset--color--white) !important;}.has-pale-pink-background-color{background-color: var(--wp--preset--color--pale-pink) !important;}.has-vivid-red-background-color{background-color: var(--wp--preset--color--vivid-red) !important;}.has-luminous-vivid-orange-background-color{background-color: var(--wp--preset--color--luminous-vivid-orange) !important;}.has-luminous-vivid-amber-background-color{background-color: var(--wp--preset--color--luminous-vivid-amber) !important;}.has-light-green-cyan-background-color{background-color: var(--wp--preset--color--light-green-cyan) !important;}.has-vivid-green-cyan-background-color{background-color: var(--wp--preset--color--vivid-green-cyan) !important;}.has-pale-cyan-blue-background-color{background-color: var(--wp--preset--color--pale-cyan-blue) !important;}.has-vivid-cyan-blue-background-color{background-color: var(--wp--preset--color--vivid-cyan-blue) !important;}.has-vivid-purple-background-color{background-color: var(--wp--preset--color--vivid-purple) !important;}.has-black-border-color{border-color: var(--wp--preset--color--black) !important;}.has-cyan-bluish-gray-border-color{border-color: var(--wp--preset--color--cyan-bluish-gray) !important;}.has-white-border-color{border-color: var(--wp--preset--color--white) !important;}.has-pale-pink-border-color{border-color: var(--wp--preset--color--pale-pink) !important;}.has-vivid-red-border-color{border-color: var(--wp--preset--color--vivid-red) !important;}.has-luminous-vivid-orange-border-color{border-color: var(--wp--preset--color--luminous-vivid-orange) !important;}.has-luminous-vivid-amber-border-color{border-color: var(--wp--preset--color--luminous-vivid-amber) !important;}.has-light-green-cyan-border-color{border-color: var(--wp--preset--color--light-green-cyan) !important;}.has-vivid-green-cyan-border-color{border-color: var(--wp--preset--color--vivid-green-cyan) !important;}.has-pale-cyan-blue-border-color{border-color: var(--wp--preset--color--pale-cyan-blue) !important;}.has-vivid-cyan-blue-border-color{border-color: var(--wp--preset--color--vivid-cyan-blue) !important;}.has-vivid-purple-border-color{border-color: var(--wp--preset--color--vivid-purple) !important;}.has-vivid-cyan-blue-to-vivid-purple-gradient-background{background: var(--wp--preset--gradient--vivid-cyan-blue-to-vivid-purple) !important;}.has-light-green-cyan-to-vivid-green-cyan-gradient-background{background: var(--wp--preset--gradient--light-green-cyan-to-vivid-green-cyan) !important;}.has-luminous-vivid-amber-to-luminous-vivid-orange-gradient-background{background: var(--wp--preset--gradient--luminous-vivid-amber-to-luminous-vivid-orange) !important;}.has-luminous-vivid-orange-to-vivid-red-gradient-background{background: var(--wp--preset--gradient--luminous-vivid-orange-to-vivid-red) !important;}.has-very-light-gray-to-cyan-bluish-gray-gradient-background{background: var(--wp--preset--gradient--very-light-gray-to-cyan-bluish-gray) !important;}.has-cool-to-warm-spectrum-gradient-background{background: var(--wp--preset--gradient--cool-to-warm-spectrum) !important;}.has-blush-light-purple-gradient-background{background: var(--wp--preset--gradient--blush-light-purple) !important;}.has-blush-bordeaux-gradient-background{background: var(--wp--preset--gradient--blush-bordeaux) !important;}.has-luminous-dusk-gradient-background{background: var(--wp--preset--gradient--luminous-dusk) !important;}.has-pale-ocean-gradient-background{background: var(--wp--preset--gradient--pale-ocean) !important;}.has-electric-grass-gradient-background{background: var(--wp--preset--gradient--electric-grass) !important;}.has-midnight-gradient-background{background: var(--wp--preset--gradient--midnight) !important;}.has-small-font-size{font-size: var(--wp--preset--font-size--small) !important;}.has-medium-font-size{font-size: var(--wp--preset--font-size--medium) !important;}.has-large-font-size{font-size: var(--wp--preset--font-size--large) !important;}.has-x-large-font-size{font-size: var(--wp--preset--font-size--x-large) !important;}
+:root :where(.wp-block-icon svg){width: 24px;}
+:root :where(.wp-block-pullquote){font-size: 1.5em;line-height: 1.6;}
+/*# sourceURL=global-styles-inline-css */
+</style>
+<link rel='stylesheet' id='wp-theme-css' href='https://thenaplesguy.com/wp-includes/css/dist/theme/design-tokens.min.css?ver=7.1.5&#038;nocache=1' media='all' />
+<link rel='stylesheet' id='godaddy-styles-css' href='https://thenaplesguy.com/wp-content/mu-plugins/vendor/wpex/godaddy-launch/includes/Dependencies/GoDaddy/Styles/build/latest.css?ver=2.0.2&#038;nocache=1' media='all' />
+<link rel='stylesheet' id='tng-registrations-css' href='https://thenaplesguy.com/wp-content/plugins/tng-event-sync/assets/registrations.css?ver=1.1.1&#038;nocache=1' media='print' onload="this.media='all';this.onload=null" />
+<noscript><link rel='stylesheet' id='tng-registrations-css' href='https://thenaplesguy.com/wp-content/plugins/tng-event-sync/assets/registrations.css?ver=1.1.1&#038;nocache=1' media='all' /></noscript>
+<link rel='stylesheet' id='naplesguy-css' href='https://thenaplesguy.com/wp-content/themes/hello-naplesguy/style.min.css?ver=1797254422&#038;nocache=1' media='all' />
+<style id="naplesguy-inline-css">
+.r22d-dir{padding-top:12px;padding-bottom:48px}.r22d-dir .r22d-count{max-width:720px;margin:0 0 24px}.r22d-dir .comm-find{margin:0 0 28px}.r22d-group{margin-top:36px}.r22d-group h3{margin:0 0 14px;font-size:22px}.r22d-group h3 a{color:inherit;text-decoration:none}.r22d-group h3 a:hover{text-decoration:underline}.r22d-n{font-weight:400;opacity:.7;font-size:.86em}
+/*# sourceURL=naplesguy-inline-css */
+</style>
+<link rel='stylesheet' id='base-desktop-css' href='https://thenaplesguy.com/wp-content/uploads/elementor/css/base-desktop.css?ver=6b23a7f383449&#038;nocache=1' media='all' />
+<link rel='stylesheet' id='base-mobile-css' href='https://thenaplesguy.com/wp-content/uploads/elementor/css/base-mobile.css?ver=6b23a7f383449&#038;nocache=1' media='(max-width:767px)' />
+<link rel='stylesheet' id='ng-leads-r48-css' href='https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/css/leads-r48.css?ver=2026-12-14-strip-r105.202612140818.1797254422&#038;nocache=1' media='all' />
+<link rel='stylesheet' id='ng-features-css' href='https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/css/ng-features.css?ver=1797254422&#038;nocache=1' media='all' />
+<link rel='stylesheet' id='ng-r43-wow-css' href='https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/css/r43-wow.css?ver=2026-12-14-strip-r105.202612140818.1797254422&#038;nocache=1' media='all' />
+<link rel='stylesheet' id='ng-r44-wow-css' href='https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/css/r44-wow.css?ver=2026-12-14-strip-r105.202612140818.1797254422&#038;nocache=1' media='all' />
+<link rel='stylesheet' id='ng-luxe-css' href='https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/luxe/luxe.css?ver=1797254423&#038;nocache=1' media='all' />
+<link rel='stylesheet' id='ng-deals-nav-css' href='https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/css/deals-nav.css?ver=2026-12-14-strip-r105.202612140818.1797254422&#038;nocache=1' media='all' />
+<link rel='stylesheet' id='ng-showcase-css' href='https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/css/ng-showcase.min.css?ver=1797254422&#038;nocache=1' media='all' />
+<link rel='stylesheet' id='ng-fs39-css' href='https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/css/firstscreen-r39.css?ver=2026-12-14-strip-r105.202612140818.1797254422&#038;nocache=1' media='all' />
+<link rel='stylesheet' id='ng-fx-css' href='https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/css/ng-fx.min.css?ver=1797254422&#038;nocache=1' media='all' />
+<link rel='stylesheet' id='ng-wj-home-css' href='https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/css/wj-home.css?ver=1797254422&#038;nocache=1' media='print' onload="this.media='all';this.onload=null" />
+<noscript><link rel='stylesheet' id='ng-wj-home-css' href='https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/css/wj-home.css?ver=1797254422&#038;nocache=1' media='all' /></noscript>
+<link rel='stylesheet' id='ng-wow-css' href='https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/wow/wow.css?ver=r30.1797254424&#038;nocache=1' media='print' onload="this.media='all';this.onload=null" />
+<noscript><link rel='stylesheet' id='ng-wow-css' href='https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/wow/wow.css?ver=r30.1797254424&#038;nocache=1' media='all' /></noscript>
+<style id="ng-r42-wow-inline-css">
+/* r42: homepage first-screen band + light wow (hover lifts, reveals, counters). Ivory/sand only — no dark backgrounds. */
+.r42-home-fs{background:#F7F3EE;color:#1F2A2E;padding:0 0 8px}
+.r42-home-fs h2{margin:0;font:600 1.15rem/1.2 "Cormorant Garamond",Georgia,serif;color:#1F2A2E}
+.r42-wk,.r42-hubs,.r42-ml{padding:12px 0}
+.r42-wk-hd{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 14px;margin-bottom:10px}
+.r42-wk-n{margin:0;font:600 13px/1.3 system-ui,sans-serif;color:#5B666B}
+.r42-wk-all{margin-left:auto;font:600 13px/1.3 system-ui,sans-serif;color:#1F2A2E}
+.r42-wk-list{display:flex;gap:10px;overflow-x:auto;list-style:none;margin:0;padding:0 0 4px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+.r42-wk-list li{flex:0 0 78%;max-width:260px;scroll-snap-align:start}
+@media (min-width:700px){.r42-wk-list li{flex-basis:22%}}
+.r42-wk-card,.r42-hub{display:flex;flex-direction:column;justify-content:center;min-height:44px;padding:10px 12px;background:#fff;border:1px solid rgba(31,42,46,.12);border-radius:10px;text-decoration:none;color:inherit;overflow:hidden}
+.r42-wk-card{padding:0}
+.r42-wk-ph{display:block;aspect-ratio:16/10;background:#EEE8DE;overflow:hidden}
+.r42-wk-ph img{width:100%;height:100%;object-fit:cover;display:block}
+.r42-wk-txt{display:flex;flex-direction:column;padding:10px 12px}
+@media (prefers-reduced-motion:no-preference){.r42-wk-ph img{transition:transform .45s ease}.r42-wk-card:hover .r42-wk-ph img,.r42-wk-card:focus-visible .r42-wk-ph img{transform:scale(1.05)}}
+.r42-wk-card strong{font:600 15px/1.3 system-ui,sans-serif}
+.r42-wk-card span{font-size:12px;color:#5B666B;margin-top:2px}
+.r42-hubs-k{margin:0 0 8px;font:600 11px/1 system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#7A6A4A}
+.r42-hubs-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;list-style:none;margin:0;padding:0}
+.r42-hub{align-items:center;text-align:center;font:600 13px/1.2 system-ui,sans-serif;min-height:52px}
+.r42-ml{background:#F3EEE4}
+.r42-ml-lede{margin:4px 0 10px;font-size:14px;color:#4A5559}
+.r42-ml-slot,.r42-ml-slot .ml-embedded{min-height:160px}
+.r42-lift{transition:transform .2s ease,box-shadow .2s ease}
+.r42-lift:hover,.r42-lift:focus-visible{transform:translateY(-2px);box-shadow:0 10px 22px -16px rgba(31,42,46,.45)}
+[data-r42-reveal]{opacity:1;transform:none}
+[data-r42-reveal].is-in{opacity:1}
+@media (prefers-reduced-motion:no-preference){[data-r42-reveal]{opacity:0;transform:translateY(8px);transition:opacity .4s ease,transform .4s ease}[data-r42-reveal].is-in{opacity:1;transform:none}}
+/* Compact the full-viewport paradise hero on small screens so the new band can sit above the fold. */
+@media (max-width:700px){
+  .r42-wk,.r42-hubs,.r42-ml{padding:8px 0}
+  .r42-wk-ph{display:none}
+  .ng-home-paradise .hs-hero.hs-a{height:auto;min-height:0;max-height:none;aspect-ratio:16/9;min-height:200px}
+  .ng-home-paradise .hs-copy{top:auto;bottom:12px;padding:0 12px}
+  .ng-home-paradise .hs-a h1{font-size:clamp(32px,10vw,48px)}
+  .ng-home-paradise .fs39-lede{display:none}
+  /* r69: hero buttons stay visible on mobile so Need a Website? can match the solid sibling CTAs.
+     Was: .ng-home-paradise .fs39-btns{display:none} */
+  .ng-home-paradise .hs-down{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .r42-lift,.r42-lift:hover,.r42-lift:focus-visible{transition:none;transform:none;box-shadow:none}
+  .r42-count-run{transition:none}
+}
+/* Hub freshness, quick answer, related next */
+.r42-updated{margin:6px 0 0;font-size:13px;color:#5B666B}
+.r42-qa{background:#F7F3EE;border-radius:12px;padding:14px 16px;margin:12px 0 18px;color:#1F2A2E}
+.r42-qa h2{margin:0 0 6px;font:600 1.05rem/1.25 "Cormorant Garamond",Georgia,serif}
+.r42-qa p{margin:0;font-size:15px;line-height:1.45}
+.r42-next{margin:24px 0;padding:16px 0 8px}
+.r42-next h2{margin:0 0 10px;font:600 1.15rem/1.2 "Cormorant Garamond",Georgia,serif;color:#1F2A2E}
+.r42-next ul{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;list-style:none;margin:0;padding:0}
+@media (min-width:800px){.r42-next ul{grid-template-columns:repeat(3,1fr)}}
+.r42-next a{display:block;padding:12px;background:#F7F3EE;border-radius:10px;text-decoration:none;color:#1F2A2E;font:600 14px/1.3 system-ui,sans-serif;min-height:44px}
+
+.r42-faq details{background:#F7F3EE;border-radius:10px;padding:8px 12px;margin:0 0 8px}
+.r42-faq summary{cursor:pointer;font-weight:600}
+
+/*# sourceURL=ng-r42-wow-inline-css */
+</style>
+<link rel='stylesheet' id='ng-cmpx-css' href='https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/compare/compare.css?ver=1797254422&#038;nocache=1' media='print' onload="this.media='all';this.onload=null" />
+<noscript><link rel='stylesheet' id='ng-cmpx-css' href='https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/compare/compare.css?ver=1797254422&#038;nocache=1' media='all' /></noscript>
+<style id="ng-r56-inline-css">
+/* r56 (Dec 2, 2026): Best of Naples strip, Start-here icons, mobile hero value line, event search + date finder, compact hub quick answer.
+   Look: ivory, sand, charcoal, gold. */
+:root{--r56-gold:#B8955A;--r56-gold-tx:#7E6430;--r56-char:#1F2A2E;--r56-ivory:#FBF8F3;--r56-sand:#EFE7DA;--r56-line:rgba(31,42,46,.12)}
+/* ---- Best of Naples This Weekend ---- */
+.r56-bw{padding:18px 0 8px}
+.r56-bw-hd{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px;margin-bottom:12px}
+.r56-bw-hd h2{margin:0;font:500 clamp(24px,6.4vw,34px)/1.1 "Cormorant Garamond",Cormorant,Georgia,serif;color:var(--r56-char);letter-spacing:0}
+.r56-bw-hd h2 em{font-style:italic;color:var(--r56-gold-tx)}
+.r56-bw-all{font:600 13px/1.3 Jost,system-ui,sans-serif;color:var(--r56-char);text-decoration:none;border-bottom:1px solid var(--r56-gold);padding-bottom:1px;white-space:nowrap}
+.r56-bw-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;list-style:none;margin:0;padding:0}
+@media (min-width:860px){.r56-bw-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}}
+.r56-bw-grid li{margin:0;min-width:0}
+.r56-bw-card{display:flex;flex-direction:column;height:100%;background:#fff;border:1px solid var(--r56-line);border-radius:12px;overflow:hidden;color:inherit;text-decoration:none;box-shadow:0 1px 2px rgba(60,45,20,.05)}
+.r56-bw-card .ph{position:relative;display:block;aspect-ratio:4/3;background:linear-gradient(135deg,#F4ECDF,#E6DCCB);overflow:hidden}
+.r56-bw-card .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.r56-bw-card .ic{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--r56-gold)}
+.r56-bw-card .tag{position:absolute;left:8px;bottom:8px;max-width:calc(100% - 16px);padding:5px 9px;border-radius:999px;background:rgba(251,248,243,.95);color:var(--r56-char);font:600 11px/1 Jost,system-ui,sans-serif;letter-spacing:.02em;border:1px solid rgba(184,149,90,.6)}
+.r56-bw-card .free{position:absolute;right:8px;top:8px;padding:5px 9px;border-radius:999px;background:var(--r56-gold);color:#fff;font:700 11px/1 Jost,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase}
+.r56-bw-card .bd{display:flex;flex-direction:column;gap:3px;padding:10px 12px 12px}
+.r56-bw-card .bd b{font:600 15px/1.25 Jost,system-ui,sans-serif;color:var(--r56-char);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.r56-bw-card .when{font:600 12.5px/1.3 Jost,system-ui,sans-serif;color:var(--r56-gold-tx)}
+.r56-bw-card .town{font:400 12.5px/1.3 Jost,system-ui,sans-serif;color:#5B666B}
+/* ---- Start here: icons ---- */
+.r42-hub.r56-hub{flex-direction:column;gap:6px;min-height:78px;padding:12px 8px;background:var(--r56-ivory)}
+.r56-ic{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:50%;background:var(--r56-sand);color:var(--r56-gold-tx);border:1px solid rgba(184,149,90,.55)}
+.r56-hl{font:600 13px/1.2 Jost,system-ui,sans-serif;color:var(--r56-char)}
+@media (min-width:700px){.r42-hubs-grid{grid-template-columns:repeat(6,1fr)}}
+/* ---- mobile hero: say what the site is ---- */
+.r56-l-short{display:none}
+@media (max-width:700px){
+  .ng-home-paradise .hs-hero.hs-a .fs39-lede{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin:8px auto 0;max-width:30em;font:400 14.5px/1.4 Jost,system-ui,sans-serif;color:#fff;text-shadow:0 1px 8px rgba(20,28,31,.65);text-align:center}
+  .ng-home-paradise .hs-hero.hs-a{aspect-ratio:auto;min-height:280px}
+  .r56-l-long{display:none}.r56-l-short{display:inline}
+}
+/* ---- event search, date picker, finder ---- */
+.lx-evsearch{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.lx-evsearch .lx-qbox{flex:1 1 220px;min-width:0}
+.lx-evsearch input[type=search],.lx-evsearch input[type=date],.eg-search input[type=search]{width:100%;min-height:44px;box-sizing:border-box;padding:0 14px;border:1px solid var(--r56-gold);border-radius:999px;background:#fff;color:var(--r56-char);font:400 15px/1 Jost,system-ui,sans-serif}
+.lx-evsearch .lx-datepick{display:flex;align-items:center;gap:8px;flex:0 1 auto}
+.lx-evsearch .lx-datepick span{font:600 11px/1 Jost,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--r56-gold-tx);white-space:nowrap}
+.lx-evsearch input[type=date]{width:auto;min-width:150px}
+.lx-evsearch .lx-clear[hidden]{display:none}
+.lx-empty a{color:var(--r56-gold-tx);font-weight:600;text-decoration:underline}
+.eg-search{margin:10px 0 0;max-width:520px}
+.lx-finder form{grid-template-columns:1.2fr 1fr 1fr 1fr 1.2fr auto}
+.lx-field-date::after,.lx-field-q::after{display:none}
+.lx-field input[type=date],.lx-field input[type=search]{width:100%;border:0;background:transparent;font:400 15.5px/1.3 Jost,system-ui,sans-serif;color:var(--r56-char);padding:0;outline:none;min-height:24px;box-sizing:border-box}
+@media (max-width:1100px) and (min-width:701px){.lx-finder form{grid-template-columns:1fr 1fr 1fr}.lx-finder .lx-field:first-child{grid-column:auto;border-bottom:0}.lx-finder .lx-btn{grid-column:1/-1;min-height:50px}}
+@media (max-width:700px){.lx-finder form{grid-template-columns:1fr 1fr}.lx-field-q{grid-column:1/-1;border-top:1px solid var(--r56-line)}.lx-finder .lx-field-date{border-right:0}}
+/* ---- Family hub: compact quick answer below the hero photo ---- */
+.r56-qa-wrap{padding-top:10px;padding-bottom:0}
+.r42-qa.r56-qa-below{margin:0 0 10px;padding:10px 14px;border-radius:12px}
+.r42-qa.r56-qa-below h2{display:none}
+.r42-qa.r56-qa-below p{font:500 14.5px/1.4 Jost,system-ui,sans-serif}
+@media (max-width:700px){.lx-hero.op-hero .copy .lx-eyebrow{display:none}}
+
+/*# sourceURL=ng-r56-inline-css */
+</style>
+<link rel='stylesheet' id='ng-gf-r64-css' href='https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/css/get-featured-r64.css?ver=2026-12-14-strip-r105.202612140818.1797254422&#038;nocache=1' media='all' />
+<link rel='stylesheet' id='ng-fpr-r51-css' href='https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/css/featured-partners-r51.css?ver=2026-12-14-strip-r105.202612140818.1797254422&#038;nocache=1' media='all' />
+<link rel='stylesheet' id='naplesguy-submit-event-css' href='https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/css/submit-event.css?ver=1797254422&#038;nocache=1' media='all' />
+<link rel='stylesheet' id='ng-luxe-places-css' href='https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/luxe/luxe-places.css?ver=1797254423&#038;nocache=1' media='print' onload="this.media='all';this.onload=null" />
+<noscript><link rel='stylesheet' id='ng-luxe-places-css' href='https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/luxe/luxe-places.css?ver=1797254423&#038;nocache=1' media='all' /></noscript>
+<link rel='stylesheet' id='ng-button-r69-css' href='https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/css/button-r69.css?ver=2026-12-14-strip-r105.202612140818.1797254422&#038;nocache=1' media='all' />
+<link rel='stylesheet' id='ng-fm-r70-css' href='https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/css/featured-menu-r70.css?ver=2026-12-14-strip-r105.202612140818.1797254422&#038;nocache=1' media='all' />
+<link rel='stylesheet' id='ng-ask-css' href='https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/css/ng-ask.css?ver=2026-12-14-strip-r105.202612140818.1797254422&#038;nocache=1' media='all' />
+<link rel='stylesheet' id='ng-nights-out-home-r73-css' href='https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/css/nights-out-home-r73.css?ver=2026-12-14-strip-r105.202612140818.1797254422&#038;nocache=1' media='all' />
+<script id="ng-affiliate-click-r97-js" defer src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/js/ng-affiliate-click-r97.js?ver=2026-12-14-strip-r105.202612140818.1797254423&#038;nocache=1"></script>
+<link rel="https://api.w.org/" href="https://thenaplesguy.com/wp-json/" /><link rel="alternate" title="JSON" type="application/json" href="https://thenaplesguy.com/wp-json/wp/v2/pages/26" /><link rel="EditURI" type="application/rsd+xml" title="RSD" href="https://thenaplesguy.com/xmlrpc.php?rsd" />
+<meta name="generator" content="WordPress 7.1.5" />
+<link rel='shortlink' href='https://thenaplesguy.com/' />
+<meta name="generator" content="Site Kit by Google 1.194.0" /><meta name="tec-api-version" content="v1"><meta name="tec-api-origin" content="https://thenaplesguy.com"><link rel="alternate" href="https://thenaplesguy.com/wp-json/tribe/events/v1/" /><meta name="generator" content="Elementor 4.4.3; features: e_font_icon_svg, additional_custom_breakpoints; settings: css_print_method-external, google_font-enabled, font_display-swap">
+			<style>
+				.e-con.e-parent:nth-of-type(n+4):not(.e-lazyloaded):not(.e-no-lazyload),
+				.e-con.e-parent:nth-of-type(n+4):not(.e-lazyloaded):not(.e-no-lazyload) * {
+					background-image: none !important;
+				}
+				@media screen and (max-height: 1024px) {
+					.e-con.e-parent:nth-of-type(n+3):not(.e-lazyloaded):not(.e-no-lazyload),
+					.e-con.e-parent:nth-of-type(n+3):not(.e-lazyloaded):not(.e-no-lazyload) * {
+						background-image: none !important;
+					}
+				}
+				@media screen and (max-height: 640px) {
+					.e-con.e-parent:nth-of-type(n+2):not(.e-lazyloaded):not(.e-no-lazyload),
+					.e-con.e-parent:nth-of-type(n+2):not(.e-lazyloaded):not(.e-no-lazyload) * {
+						background-image: none !important;
+					}
+				}
+			</style>
+			<style id="ng-home-r31">/* r31 homepage (#45): showcase previews, senior and homes blocks. Luxe palette via luxe.css variables. */
+.hs-a-web{margin:10px 0 0!important;font:400 13px/1.5 var(--lx-sans,Jost,sans-serif)!important;color:#5b5a52}
+.hs-a-web a{color:var(--lx-gold-tx,#8a6a3a);text-decoration:underline;text-underline-offset:3px}
+.r31-show{padding-top:56px;padding-bottom:40px}
+.r31-show-hd{margin-bottom:22px}
+.r31-show-g{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:18px;align-items:stretch}
+.r31-card{display:flex;flex-direction:column;background:#fffdf9;border:1px solid #e6dac4;border-radius:6px;padding:22px 22px 20px;min-width:0}
+.r31-k{font:600 10px/1.6 var(--lx-sans,Jost,sans-serif);letter-spacing:.18em;text-transform:uppercase;color:#82663e;margin:0 0 6px!important}
+.r31-card h3{font:400 28px/1.1 var(--lx-serif,"Cormorant Garamond",Georgia,serif);margin:0 0 14px;color:var(--lx-char,#1f2a2e)}
+.r31-card h3 em{color:#947341}
+.r31-go{margin-top:auto;padding-top:14px;font:500 13px/1.4 var(--lx-sans,Jost,sans-serif);color:var(--lx-char,#1f2a2e)}
+.r31-cmp-sel{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.r31-cmp-sel span{display:block;font-size:11px;color:#6b5f49;margin-bottom:4px}
+.r31-cmp-sel select{width:100%;min-height:44px;padding:8px 10px;border:1px solid #cdbd9f;border-radius:3px;background:#fffdf9;font:14px/1.3 var(--lx-sans,Jost,sans-serif);color:#1f2a2e}
+.r31-cmp-tw{overflow-x:auto}
+.r31-cmp-t{width:100%;border-collapse:collapse;font-size:13px;line-height:1.4}
+.r31-cmp-t th,.r31-cmp-t td{padding:8px 8px;border-bottom:1px solid #eee4d3;text-align:left;vertical-align:top}
+.r31-cmp-t thead th{font:500 14px/1.3 var(--lx-serif,"Cormorant Garamond",Georgia,serif);font-size:17px;border-bottom:1px solid #d9c7a5}
+.r31-cmp-t tbody th{font-weight:500;color:#6b5f49;white-space:nowrap;font-size:12px}
+.r31-q{font-size:16px;line-height:1.5;margin:0 0 12px!important}
+.r31-opts{display:grid;gap:8px}
+.r31-opt{display:block;padding:13px 16px;min-height:48px;border:1px solid #d7c6a6;border-radius:4px;background:#fbf6ec;color:#1f2a2e;text-decoration:none;font-size:15px;line-height:1.35;transition:background .2s,border-color .2s}
+.r31-opt:hover{background:#f2e7d6;border-color:#b3935f}
+.r31-note{font-size:12px;color:#6b665a;margin:12px 0 0!important}
+.r31-wk ol{list-style:none;margin:0;padding:0}
+.r31-wk li{border-top:1px solid #eee4d3}
+.r31-wk li:first-child{border-top:0}
+.r31-wk li a{display:block;padding:10px 0;text-decoration:none;color:inherit}
+.r31-wk b{display:block;font-weight:500;font-size:15px;line-height:1.35}
+.r31-wk span{display:block;font-size:12px;color:#6b5f49;margin-top:3px}
+.r31-sen-g{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:44px;align-items:start}
+.r31-sen-ph{border-radius:6px;overflow:hidden;aspect-ratio:4/5}
+.r31-sen-ph img{width:100%;height:100%;object-fit:cover}
+.r31-links{list-style:none;margin:22px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.r31-homes .r31-links{grid-template-columns:repeat(3,minmax(0,1fr))}
+.r31-links a{display:block;height:100%;padding:16px 18px;background:#fffdf9;border:1px solid #e6dac4;border-radius:5px;text-decoration:none;color:inherit;transition:border-color .2s,transform .2s}
+.r31-links a:hover{border-color:#b3935f;transform:translateY(-2px)}
+.r31-links b{display:block;font:400 21px/1.15 var(--lx-serif,"Cormorant Garamond",Georgia,serif);color:var(--lx-char,#1f2a2e);margin-bottom:4px}
+.r31-links span{display:block;font-size:13.5px;line-height:1.5;color:#5f6058}
+.r31-call{margin:22px 0 0!important;display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.r31-more{font:500 13px/1.4 var(--lx-sans,Jost,sans-serif);color:var(--lx-char,#1f2a2e)}
+.r31-homes-hd{max-width:760px}
+@media (max-width:1000px){.r31-show-g{grid-template-columns:1fr 1fr}.r31-cmp{grid-column:1/-1}.r31-homes .r31-links{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:700px){.r31-show-g,.r31-sen-g,.r31-links,.r31-homes .r31-links{grid-template-columns:1fr}.r31-sen-ph{aspect-ratio:16/10}.r31-cmp-sel{grid-template-columns:1fr 1fr}}
+@media (prefers-reduced-motion:reduce){.r31-links a,.r31-opt{transition:none}.r31-links a:hover{transform:none}}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":["LocalBusiness","RealEstateAgent","Organization"],"@id":"https://thenaplesguy.com/#business","name":"The Naples Guy","alternateName":["TheNaplesGuy","Naples Guy","Jeff Silberman"],"url":"https://thenaplesguy.com/","telephone":"+1-609-575-8626","email":"TheNaplesGuyJeff@gmail.com","areaServed":[{"@type":"City","name":"Naples, FL"},{"@type":"AdministrativeArea","name":"Collier County, FL"},{"@type":"City","name":"Bonita Springs, FL"},{"@type":"City","name":"Estero, FL"},{"@type":"City","name":"Fort Myers, FL"},{"@type":"AdministrativeArea","name":"Lee County, FL"},{"@type":"City","name":"Ave Maria, FL"}],"founder":{"@type":"Person","@id":"https://thenaplesguy.com/about-me/#person","name":"Jeff Silberman","sameAs":["https://www.linkedin.com/in/jscottsilberman"]},"hasMap":"https://www.google.com/maps?cid=11442106834020523096","description":"Naples family events, senior placement help, and neighborhoods, from a local dad and licensed real estate agent.","sameAs":["https://www.facebook.com/thenaplesguy","https://www.google.com/maps?cid=11442106834020523096"],"image":"https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/jeff-seated-white-shirt.webp","logo":"https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/logo-no-senior-resources.png","knowsAbout":["Senior placement","Assisted living","Real estate in Naples, Florida","Small-business websites"]},{"@type":"Service","@id":"https://thenaplesguy.com/#senior-placement","serviceType":"Senior placement","name":"Senior placement services in Naples, FL","description":"Senior placement help in Naples, Collier County, Bonita Springs, Estero, and Fort Myers, including assisted living and memory care placement.","provider":{"@id":"https://thenaplesguy.com/#business"},"url":"https://thenaplesguy.com/senior-care/senior-placement/","areaServed":[{"@type":"City","name":"Naples, FL"},{"@type":"AdministrativeArea","name":"Collier County, FL"},{"@type":"City","name":"Bonita Springs, FL"},{"@type":"City","name":"Estero, FL"},{"@type":"City","name":"Fort Myers, FL"},{"@type":"AdministrativeArea","name":"Lee County, FL"}],"telephone":"+1-609-575-8626"},{"@type":"Person","@id":"https://thenaplesguy.com/about-me/#person","name":"Jeff Silberman","alternateName":"The Naples Guy","url":"https://thenaplesguy.com/about-me/","telephone":"+1-609-575-8626","jobTitle":"Senior placement advisor and licensed real estate agent","description":"Jeff Silberman, The Naples Guy, is a local dad in Naples, FL, who shares a family events calendar and helps families with questions about senior care and real estate.","address":{"@type":"PostalAddress","addressLocality":"Naples","addressRegion":"FL","addressCountry":"US"},"worksFor":{"@id":"https://thenaplesguy.com/#business"},"sameAs":["https://www.linkedin.com/in/jscottsilberman"],"hasCredential":{"@type":"EducationalOccupationalCredential","credentialCategory":"ProfessionalLicense","name":"Florida Real Estate Sales Associate License","identifier":"SL3664631","recognizedBy":{"@type":"Organization","name":"Florida Department of Business and Professional Regulation","url":"https://www.myfloridalicense.com/"}},"email":"TheNaplesGuyJeff@gmail.com","image":"https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/jeff-seated-white-shirt.webp"}]}</script>
+<style id="ng-speed-cv">@supports (content-visibility:auto){html:not(.ng-cv-off) .r31-flow>.r31-b{content-visibility:auto;contain-intrinsic-size:auto 1200px}}</style>
+<script>(function(d){var h=d.documentElement;if(location.hash)h.classList.add('ng-cv-off');d.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a[href*="#"]');if(a&&a.pathname===location.pathname)h.classList.add('ng-cv-off');},true);})(document);</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://thenaplesguy.com/#webpage","url":"https://thenaplesguy.com/","name":"The Naples Guy","description":"Family events, camps and classes, senior living help, and neighborhoods and real estate in Naples, FL, from Jeff Silberman, The Naples Guy.","isPartOf":{"@id":"https://thenaplesguy.com/#website"},"about":{"@id":"https://thenaplesguy.com/#business"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/hero-aerial-palms-turquoise.webp"},"mainEntity":{"@type":"ItemList","name":"Main sections","itemListElement":[{"@type":"SiteNavigationElement","position":1,"name":"Family Events","description":"This Weekend & Beyond","url":"https://thenaplesguy.com/family-events/"},{"@type":"SiteNavigationElement","position":2,"name":"Senior Living","description":"Placement, Care & Costs","url":"https://thenaplesguy.com/senior-care/"},{"@type":"SiteNavigationElement","position":3,"name":"Neighborhoods & Real Estate","description":"Communities & Home Values","url":"https://thenaplesguy.com/real-estate/"},{"@type":"SiteNavigationElement","position":4,"name":"Amazon Holiday Deals","description":"Holiday Gifts & Savings","url":"https://thenaplesguy.com/holiday-deals/"},{"@type":"SiteNavigationElement","position":5,"name":"About Jeff","description":"Hi, I'm Jeff Silberman","url":"https://thenaplesguy.com/about-me/"}]}}]}</script>
+<meta name="application-name" content="The Naples Guy">
+<meta name="apple-mobile-web-app-title" content="The Naples Guy">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","@id":"https://thenaplesguy.com/#website","name":"The Naples Guy","alternateName":["TheNaplesGuy","Naples Guy","thenaplesguy.com"],"url":"https://thenaplesguy.com/","inLanguage":"en-US","publisher":{"@id":"https://thenaplesguy.com/#business"}}</script>
+<style id="ng-t100-css">.t100{background:#FBF8F1;border-top:1px solid #E7DCC6;border-bottom:1px solid #E7DCC6;padding:28px 16px;margin:28px 0 0;color:#26292D}
+.t100-in{max-width:760px;margin:0 auto}
+.t100-k{margin:0 0 4px;font:600 12px/1.2 system-ui,-apple-system,Segoe UI,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#7E6430}
+.t100 h2{margin:0 0 12px;font-family:Georgia,"Times New Roman",serif;font-weight:500;font-size:clamp(22px,5.4vw,28px);line-height:1.2;color:#26292D;padding-bottom:10px;border-bottom:2px solid #C8A55A;display:inline-block}
+.t100-h3{margin:18px 0 8px;font:600 16px/1.3 system-ui,-apple-system,Segoe UI,sans-serif;color:#26292D}
+.t100 ul{list-style:none;margin:0;padding:0}
+.t100 li{position:relative;padding:9px 0 9px 22px;border-bottom:1px solid #EFE6D4;font-size:16px;line-height:1.55}
+.t100 li:last-child{border-bottom:0}
+.t100 li:before{content:"";position:absolute;left:2px;top:17px;width:8px;height:8px;border-radius:50%;background:#C8A55A}
+.t100-say li:before{border-radius:2px;transform:rotate(45deg)}
+.t100-src{display:inline-block;margin-left:6px;padding:1px 8px;border:1px solid #D9C79C;border-radius:999px;font-size:12px;line-height:1.6;color:#7E6430;text-decoration:none;white-space:nowrap;vertical-align:1px}
+.t100-src:hover,.t100-src:focus{background:#EFE6D4;text-decoration:underline}
+.t100 details>summary{cursor:pointer;list-style:none}
+.t100 details>summary::-webkit-details-marker{display:none}
+.t100-more>summary,.t100-faq summary{position:relative;padding:10px 28px 10px 0;font-weight:600;color:#26292D}
+.t100-more>summary{color:#7E6430;font-size:15px}
+.t100-more>summary:after,.t100-faq summary:after,.t100-fb>summary:after{content:"+";position:absolute;right:4px;top:8px;font-size:20px;line-height:1;color:#7E6430}
+.t100 details[open]>summary:after{content:"\2013"}
+.t100-faq details{border-bottom:1px solid #EFE6D4}
+.t100-faq p{margin:0 0 12px;line-height:1.6}
+.t100-fb{margin-top:20px;background:#fff;border:1px solid #E7DCC6;border-left:4px solid #C8A55A;border-radius:12px}
+.t100-fb>summary{position:relative;padding:14px 40px 14px 16px;font-size:16px;line-height:1.4}
+.t100-fb>summary span{color:#5b5f66}
+.t100-fb-in{padding:0 16px 16px}
+.t100-fb-in>p{margin:0 0 10px;line-height:1.55}
+.t100-form label{display:block;margin:10px 0 4px;font-size:14px;font-weight:600}
+.t100-form small{font-weight:400;color:#5b5f66}
+.t100-form textarea,.t100-form input[type=text],.t100-form input[type=email]{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #D9C79C;border-radius:10px;font:16px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;background:#FFFEFB;color:#26292D}
+.t100-form textarea:focus,.t100-form input:focus{outline:2px solid #C8A55A;outline-offset:1px}
+.t100-row{display:grid;grid-template-columns:1fr;gap:0 12px}
+.t100-row p{margin:0}
+@media(min-width:640px){.t100-row{grid-template-columns:1fr 1fr}}
+.t100-btn{margin-top:14px;min-height:46px;padding:12px 22px;border:0;border-radius:999px;background:#26292D;color:#FBF8F1;font:600 16px/1 system-ui,-apple-system,Segoe UI,sans-serif;cursor:pointer}
+.t100-btn:hover,.t100-btn:focus{background:#3a3e44}
+.t100-small{margin:8px 0 0;font-size:13px;color:#5b5f66}
+.t100-ok,.t100-err{margin:0 0 10px;padding:10px 12px;border-radius:10px;font-weight:600}
+.t100-ok{background:#EEF6EC;color:#24502a}
+.t100-err{background:#FBEDEA;color:#7a2b1f}
+.t100-formonly{padding:18px 16px}
+.t100-formonly .t100-fb{margin-top:0}
+.t100-vn-wrap{margin-top:12px}
+.t100-venue-note{margin:0;padding:12px 14px;background:#FFF7E6;border:1px solid #E8C77A;border-left:4px solid #C8A55A;border-radius:10px;font-size:15px;line-height:1.5;color:#26292D}
+.t100-venue-note a{color:#7E6430;text-decoration:underline}
+.t100 [hidden]{display:none!important}
+</style><style id="wp-site-designer-contrast-fallback"> .wp-block-group:not([data-dsgo-inline-bg]),.wp-block-column:not([data-dsgo-inline-bg]),.wp-block-columns:not([data-dsgo-inline-bg]){--dsgo-text-color:initial;} :is(.wp-block-designsetgo-section,.wp-block-group,.wp-block-column).has-background:not([class*="-background-color"]):not(.has-text-color):not(.is-style-footer-section):not(.is-style-header-section),.wp-block-cover:not(.has-text-color){color:var(--wp--preset--color--contrast-3) !important;--dsgo-text-color:var(--wp--preset--color--contrast-3);} body .wp-site-blocks :is(:is(.wp-block-designsetgo-section,.wp-block-group,.wp-block-column).has-background:not([class*="-background-color"]):not(.has-text-color):not(.is-style-footer-section):not(.is-style-header-section),.wp-block-cover) h1:not(.has-text-color):where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(:is(.wp-block-designsetgo-section,.wp-block-group,.wp-block-column).has-background:not([class*="-background-color"]):not(.has-text-color):not(.is-style-footer-section):not(.is-style-header-section),.wp-block-cover) h2:not(.has-text-color):where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(:is(.wp-block-designsetgo-section,.wp-block-group,.wp-block-column).has-background:not([class*="-background-color"]):not(.has-text-color):not(.is-style-footer-section):not(.is-style-header-section),.wp-block-cover) h3:not(.has-text-color):where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(:is(.wp-block-designsetgo-section,.wp-block-group,.wp-block-column).has-background:not([class*="-background-color"]):not(.has-text-color):not(.is-style-footer-section):not(.is-style-header-section),.wp-block-cover) h4:not(.has-text-color):where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(:is(.wp-block-designsetgo-section,.wp-block-group,.wp-block-column).has-background:not([class*="-background-color"]):not(.has-text-color):not(.is-style-footer-section):not(.is-style-header-section),.wp-block-cover) h5:not(.has-text-color):where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(:is(.wp-block-designsetgo-section,.wp-block-group,.wp-block-column).has-background:not([class*="-background-color"]):not(.has-text-color):not(.is-style-footer-section):not(.is-style-header-section),.wp-block-cover) h6:not(.has-text-color):where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(:is(.wp-block-designsetgo-section,.wp-block-group,.wp-block-column).has-background:not([class*="-background-color"]):not(.has-text-color):not(.is-style-footer-section):not(.is-style-header-section),.wp-block-cover) p:not(.has-text-color):where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(:is(.wp-block-designsetgo-section,.wp-block-group,.wp-block-column).has-background:not([class*="-background-color"]):not(.has-text-color):not(.is-style-footer-section):not(.is-style-header-section),.wp-block-cover) a:where(:not(.wp-element-button):not(.wp-block-social-link-anchor)):not(.has-text-color):where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(:is(.wp-block-designsetgo-section,.wp-block-group,.wp-block-column).has-background:not([class*="-background-color"]):not(.has-text-color):not(.is-style-footer-section):not(.is-style-header-section),.wp-block-cover) .wp-element-caption:not(.has-text-color):where(:not(.elementor *):not([data-elementor-type] *)){color:var(--dsgo-text-color,inherit) !important;} body .wp-site-blocks :is(.wp-block-designsetgo-section,.wp-block-group,.wp-block-column)[data-dsgo-inline-bg] .wp-block-button:is([class*="is-style-outline"],[class*="is-style-secondary"]) .wp-element-button{color:var(--dsgo-text-color,inherit) !important;border-color:currentColor !important;}body .wp-site-blocks :is(.wp-block-designsetgo-section,.wp-block-group,.wp-block-column)[data-dsgo-inline-bg] .wp-block-button:is([class*="is-style-outline"],[class*="is-style-secondary"]) .wp-element-button:hover{opacity:0.75;} body .wp-site-blocks [data-dsgo-inline-bg] h1:not(.has-text-color):where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks [data-dsgo-inline-bg] h2:not(.has-text-color):where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks [data-dsgo-inline-bg] h3:not(.has-text-color):where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks [data-dsgo-inline-bg] h4:not(.has-text-color):where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks [data-dsgo-inline-bg] h5:not(.has-text-color):where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks [data-dsgo-inline-bg] h6:not(.has-text-color):where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks [data-dsgo-inline-bg] p:not(.has-text-color):where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks [data-dsgo-inline-bg] a:where(:not(.wp-element-button):not(.wp-block-social-link-anchor)):not(.has-text-color):where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks [data-dsgo-inline-bg] .wp-element-caption:not(.has-text-color):where(:not(.elementor *):not([data-elementor-type] *)){color:var(--dsgo-text-color,inherit) !important;} .wp-block-designsetgo-section.has-background:not([data-dsgo-inline-bg]):not(.has-text-color){color:var(--wp--preset--color--contrast);--dsgo-text-color:var(--wp--preset--color--contrast);} :is(.wp-block-group,.wp-block-column).is-style-section-1:not(:is(.has-white-background-color,.has-black-background-color)),.has-background:is(.wp-block-group,.wp-block-column).is-style-section-1:not(:is(.has-white-background-color,.has-black-background-color)),.has-text-color:is(.wp-block-group,.wp-block-column).is-style-section-1:not(:is(.has-white-background-color,.has-black-background-color)){background-color:var(--wp--preset--color--accent-5);color:var(--wp--preset--color--contrast);} body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-1:not(:is(.has-white-background-color,.has-black-background-color)) h1:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-1:not(:is(.has-white-background-color,.has-black-background-color)) h2:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-1:not(:is(.has-white-background-color,.has-black-background-color)) h3:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-1:not(:is(.has-white-background-color,.has-black-background-color)) h4:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-1:not(:is(.has-white-background-color,.has-black-background-color)) h5:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-1:not(:is(.has-white-background-color,.has-black-background-color)) h6:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-1:not(:is(.has-white-background-color,.has-black-background-color)) p:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-1:not(:is(.has-white-background-color,.has-black-background-color)) a:where(:not(.wp-element-button):not(.wp-block-social-link-anchor)):where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-1:not(:is(.has-white-background-color,.has-black-background-color)) .wp-element-caption:where(:not(.elementor *):not([data-elementor-type] *)){color:var(--wp--preset--color--contrast);} :is(.wp-block-group,.wp-block-column).is-style-section-2:not(:is(.has-white-background-color,.has-black-background-color)),.has-background:is(.wp-block-group,.wp-block-column).is-style-section-2:not(:is(.has-white-background-color,.has-black-background-color)),.has-text-color:is(.wp-block-group,.wp-block-column).is-style-section-2:not(:is(.has-white-background-color,.has-black-background-color)){background-color:var(--wp--preset--color--accent-2);color:var(--wp--preset--color--contrast);} body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-2:not(:is(.has-white-background-color,.has-black-background-color)) h1:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-2:not(:is(.has-white-background-color,.has-black-background-color)) h2:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-2:not(:is(.has-white-background-color,.has-black-background-color)) h3:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-2:not(:is(.has-white-background-color,.has-black-background-color)) h4:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-2:not(:is(.has-white-background-color,.has-black-background-color)) h5:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-2:not(:is(.has-white-background-color,.has-black-background-color)) h6:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-2:not(:is(.has-white-background-color,.has-black-background-color)) p:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-2:not(:is(.has-white-background-color,.has-black-background-color)) a:where(:not(.wp-element-button):not(.wp-block-social-link-anchor)):where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-2:not(:is(.has-white-background-color,.has-black-background-color)) .wp-element-caption:where(:not(.elementor *):not([data-elementor-type] *)){color:var(--wp--preset--color--contrast);} :is(.wp-block-group,.wp-block-column).is-style-section-3:not(:is(.has-white-background-color,.has-black-background-color)),.has-background:is(.wp-block-group,.wp-block-column).is-style-section-3:not(:is(.has-white-background-color,.has-black-background-color)),.has-text-color:is(.wp-block-group,.wp-block-column).is-style-section-3:not(:is(.has-white-background-color,.has-black-background-color)){background-color:var(--wp--preset--color--accent-1);color:var(--wp--preset--color--contrast);} body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-3:not(:is(.has-white-background-color,.has-black-background-color)) h1:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-3:not(:is(.has-white-background-color,.has-black-background-color)) h2:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-3:not(:is(.has-white-background-color,.has-black-background-color)) h3:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-3:not(:is(.has-white-background-color,.has-black-background-color)) h4:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-3:not(:is(.has-white-background-color,.has-black-background-color)) h5:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-3:not(:is(.has-white-background-color,.has-black-background-color)) h6:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-3:not(:is(.has-white-background-color,.has-black-background-color)) p:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-3:not(:is(.has-white-background-color,.has-black-background-color)) a:where(:not(.wp-element-button):not(.wp-block-social-link-anchor)):where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-3:not(:is(.has-white-background-color,.has-black-background-color)) .wp-element-caption:where(:not(.elementor *):not([data-elementor-type] *)){color:var(--wp--preset--color--contrast);} :is(.wp-block-group,.wp-block-column).is-style-section-4:not(:is(.has-white-background-color,.has-black-background-color)),.has-background:is(.wp-block-group,.wp-block-column).is-style-section-4:not(:is(.has-white-background-color,.has-black-background-color)),.has-text-color:is(.wp-block-group,.wp-block-column).is-style-section-4:not(:is(.has-white-background-color,.has-black-background-color)){background-color:var(--wp--preset--color--accent-3);color:var(--wp--preset--color--accent-2);} body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-4:not(:is(.has-white-background-color,.has-black-background-color)) h1:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-4:not(:is(.has-white-background-color,.has-black-background-color)) h2:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-4:not(:is(.has-white-background-color,.has-black-background-color)) h3:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-4:not(:is(.has-white-background-color,.has-black-background-color)) h4:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-4:not(:is(.has-white-background-color,.has-black-background-color)) h5:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-4:not(:is(.has-white-background-color,.has-black-background-color)) h6:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-4:not(:is(.has-white-background-color,.has-black-background-color)) p:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-4:not(:is(.has-white-background-color,.has-black-background-color)) a:where(:not(.wp-element-button):not(.wp-block-social-link-anchor)):where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-4:not(:is(.has-white-background-color,.has-black-background-color)) .wp-element-caption:where(:not(.elementor *):not([data-elementor-type] *)){color:var(--wp--preset--color--accent-2);} :is(.wp-block-group,.wp-block-column).is-style-section-5:not(:is(.has-white-background-color,.has-black-background-color)),.has-background:is(.wp-block-group,.wp-block-column).is-style-section-5:not(:is(.has-white-background-color,.has-black-background-color)),.has-text-color:is(.wp-block-group,.wp-block-column).is-style-section-5:not(:is(.has-white-background-color,.has-black-background-color)){background-color:var(--wp--preset--color--contrast);color:var(--wp--preset--color--base);} body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-5:not(:is(.has-white-background-color,.has-black-background-color)) h1:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-5:not(:is(.has-white-background-color,.has-black-background-color)) h2:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-5:not(:is(.has-white-background-color,.has-black-background-color)) h3:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-5:not(:is(.has-white-background-color,.has-black-background-color)) h4:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-5:not(:is(.has-white-background-color,.has-black-background-color)) h5:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-5:not(:is(.has-white-background-color,.has-black-background-color)) h6:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-5:not(:is(.has-white-background-color,.has-black-background-color)) p:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-5:not(:is(.has-white-background-color,.has-black-background-color)) a:where(:not(.wp-element-button):not(.wp-block-social-link-anchor)):where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks :is(.wp-block-group,.wp-block-column).is-style-section-5:not(:is(.has-white-background-color,.has-black-background-color)) .wp-element-caption:where(:not(.elementor *):not([data-elementor-type] *)){color:var(--wp--preset--color--base);} .wp-block-designsetgo-section.is-style-section-1:not(:is(.has-white-background-color,.has-black-background-color)),.has-background.wp-block-designsetgo-section.is-style-section-1:not(:is(.has-white-background-color,.has-black-background-color)),.has-text-color.wp-block-designsetgo-section.is-style-section-1:not(:is(.has-white-background-color,.has-black-background-color)){background-color:var(--wp--preset--color--base);color:var(--wp--preset--color--contrast);} body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-1:not(:is(.has-white-background-color,.has-black-background-color)) h1:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-1:not(:is(.has-white-background-color,.has-black-background-color)) h2:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-1:not(:is(.has-white-background-color,.has-black-background-color)) h3:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-1:not(:is(.has-white-background-color,.has-black-background-color)) h4:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-1:not(:is(.has-white-background-color,.has-black-background-color)) h5:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-1:not(:is(.has-white-background-color,.has-black-background-color)) h6:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-1:not(:is(.has-white-background-color,.has-black-background-color)) p:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-1:not(:is(.has-white-background-color,.has-black-background-color)) a:where(:not(.wp-element-button):not(.wp-block-social-link-anchor)):where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-1:not(:is(.has-white-background-color,.has-black-background-color)) .wp-element-caption:where(:not(.elementor *):not([data-elementor-type] *)){color:var(--wp--preset--color--contrast);} .wp-block-designsetgo-section.is-style-section-2:not(:is(.has-white-background-color,.has-black-background-color)),.has-background.wp-block-designsetgo-section.is-style-section-2:not(:is(.has-white-background-color,.has-black-background-color)),.has-text-color.wp-block-designsetgo-section.is-style-section-2:not(:is(.has-white-background-color,.has-black-background-color)){background-color:var(--wp--preset--color--base-2);color:var(--wp--preset--color--contrast-2);} body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-2:not(:is(.has-white-background-color,.has-black-background-color)) h1:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-2:not(:is(.has-white-background-color,.has-black-background-color)) h2:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-2:not(:is(.has-white-background-color,.has-black-background-color)) h3:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-2:not(:is(.has-white-background-color,.has-black-background-color)) h4:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-2:not(:is(.has-white-background-color,.has-black-background-color)) h5:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-2:not(:is(.has-white-background-color,.has-black-background-color)) h6:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-2:not(:is(.has-white-background-color,.has-black-background-color)) p:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-2:not(:is(.has-white-background-color,.has-black-background-color)) a:where(:not(.wp-element-button):not(.wp-block-social-link-anchor)):where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-2:not(:is(.has-white-background-color,.has-black-background-color)) .wp-element-caption:where(:not(.elementor *):not([data-elementor-type] *)){color:var(--wp--preset--color--contrast-2);} .wp-block-designsetgo-section.is-style-section-4:not(:is(.has-white-background-color,.has-black-background-color)),.has-background.wp-block-designsetgo-section.is-style-section-4:not(:is(.has-white-background-color,.has-black-background-color)),.has-text-color.wp-block-designsetgo-section.is-style-section-4:not(:is(.has-white-background-color,.has-black-background-color)){background-color:var(--wp--preset--color--base-3);color:var(--wp--preset--color--contrast);} body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-4:not(:is(.has-white-background-color,.has-black-background-color)) h1:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-4:not(:is(.has-white-background-color,.has-black-background-color)) h2:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-4:not(:is(.has-white-background-color,.has-black-background-color)) h3:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-4:not(:is(.has-white-background-color,.has-black-background-color)) h4:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-4:not(:is(.has-white-background-color,.has-black-background-color)) h5:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-4:not(:is(.has-white-background-color,.has-black-background-color)) h6:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-4:not(:is(.has-white-background-color,.has-black-background-color)) p:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-4:not(:is(.has-white-background-color,.has-black-background-color)) a:where(:not(.wp-element-button):not(.wp-block-social-link-anchor)):where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-4:not(:is(.has-white-background-color,.has-black-background-color)) .wp-element-caption:where(:not(.elementor *):not([data-elementor-type] *)){color:var(--wp--preset--color--contrast);} .wp-block-designsetgo-section.is-style-section-5:not(:is(.has-white-background-color,.has-black-background-color)),.has-background.wp-block-designsetgo-section.is-style-section-5:not(:is(.has-white-background-color,.has-black-background-color)),.has-text-color.wp-block-designsetgo-section.is-style-section-5:not(:is(.has-white-background-color,.has-black-background-color)){background-color:var(--wp--preset--color--contrast);color:var(--wp--preset--color--base);} body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-5:not(:is(.has-white-background-color,.has-black-background-color)) h1:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-5:not(:is(.has-white-background-color,.has-black-background-color)) h2:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-5:not(:is(.has-white-background-color,.has-black-background-color)) h3:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-5:not(:is(.has-white-background-color,.has-black-background-color)) h4:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-5:not(:is(.has-white-background-color,.has-black-background-color)) h5:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-5:not(:is(.has-white-background-color,.has-black-background-color)) h6:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-5:not(:is(.has-white-background-color,.has-black-background-color)) p:where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-5:not(:is(.has-white-background-color,.has-black-background-color)) a:where(:not(.wp-element-button):not(.wp-block-social-link-anchor)):where(:not(.elementor *):not([data-elementor-type] *)),body .wp-site-blocks .wp-block-designsetgo-section.is-style-section-5:not(:is(.has-white-background-color,.has-black-background-color)) .wp-element-caption:where(:not(.elementor *):not([data-elementor-type] *)){color:var(--wp--preset--color--base);}   body .wp-site-blocks input:not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="image"]):not([type="hidden"]),body .wp-site-blocks textarea,body .wp-site-blocks select{background-color:var(--wp--preset--color--base);color:var(--wp--preset--color--contrast);border:1px solid color-mix(in srgb, var(--wp--preset--color--contrast) 30%, transparent);} .wp-site-blocks input[type="submit"]:not(.wp-element-button),.wp-site-blocks button[type="submit"]:not(.wp-element-button){background-color:var(--wp--preset--color--accent-2);color:var(--wp--preset--color--base);border-width:0;padding:12px 30px;font-family:inherit;font-size:var(--wp--preset--font-size--medium, 1rem);line-height:inherit;cursor:pointer;}</style>
+		<style id="site-designer-logo-constraints">
+			.wp-block-site-logo.is-default-size img {
+				width: auto;
+				height: auto;
+				max-width: 180px;
+				max-height: 80px;
+			}
+			.wp-block-site-logo img {
+				height: auto;
+			}
+		</style>
+		<script>document.documentElement.classList.remove('no-js');document.documentElement.classList.add('js');</script>
+<style id="ng-r67-css">/* r67 bright openers: photo at full brightness, hook + answer in charcoal on ivory. Phone: photo on top. Desktop: photo right. */
+.r67b{--r7-ivory:#FBF8F2;--r7-sand:#F3EADB;--r7-char:#1F2A2E;--r7-char2:#3A4549;--r7-gold:#B8955A;--r7-goldtx:#7E6430;position:relative!important;height:auto!important;min-height:0!important;max-height:none!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;background:linear-gradient(180deg,var(--r7-ivory) 0%,var(--r7-sand) 100%)!important;color:var(--r7-char)!important;overflow:hidden!important;isolation:isolate;padding:0!important}
+.r67b::before,.r67b::after,.r67b.r67b.r67b .scrim,.r67b.r67b.r67b .px-banner-shade,.r67b.r67b.r67b .bf-banner-shade,.r67b.r67b.r67b .glow,.r67b.r67b.r67b .evd-ambient{display:none!important;content:none!important}
+/* photo block */
+.r67b>.ph,.r67b>.s1-hero-pic,.r67b>.px-banner-ph,.r67b>img,.r67b.r67b.r67b .box>img,.r67b>.photo{position:relative!important;inset:auto!important;order:0;z-index:0!important;display:block!important;width:100%!important;height:clamp(220px,58vw,320px)!important;margin:0!important;overflow:hidden;border-radius:0 0 28px 28px;background:var(--r7-sand);box-shadow:0 14px 34px -22px rgba(31,42,46,.45)}
+.r67b>.ph img,.r67b>.s1-hero-pic img,.r67b>.px-banner-ph img,.r67b>.photo img:not(.r67-jpic){position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;object-fit:cover!important;opacity:1!important;animation:none!important;transform:none!important;transition:none!important;filter:saturate(1.08) brightness(1.04) contrast(1.02)!important}
+.r67b>img,.r67b.r67b.r67b .box>img{object-fit:cover!important;opacity:1!important;animation:none!important;transform:none!important;filter:saturate(1.08) brightness(1.04)!important}
+.r67b>.ph img:not(.on){display:none!important}
+.r67b>.ph::after,.r67b>.s1-hero-pic::after,.r67b>.px-banner-ph::after{content:"";position:absolute;inset:auto 0 0 0;height:22%;background:linear-gradient(180deg,rgba(251,248,242,0),rgba(251,248,242,.18));pointer-events:none}
+/* nhero: the box is the hero */
+.r67b.r67-nh .box{position:relative!important;display:flex!important;flex-direction:column!important;min-height:0!important;height:auto!important;background:transparent!important;border-radius:0!important;box-shadow:none!important;padding:0!important;margin:0!important;overflow:visible!important}
+/* copy */
+.r67b.r67b.r67b .copy,.r67b.r67b.r67b .s1-hero-in,.r67b.r67b.r67b .px-banner-in,.r67b.r67b.r67b .bf-banner-in,.r67b.r67b.r67b .txt,.r67b.r67b.r67b .evd-hero-in{position:relative!important;inset:auto!important;transform:none!important;order:2;z-index:1;width:auto!important;max-width:none!important;margin:0!important;padding:16px 20px 26px!important;background:transparent!important;text-align:left!important;color:var(--r7-char)!important}
+.r67b.r67b.r67b .copy .lx-wrap{display:block!important;padding:0!important}
+.r67b.r67b.r67b .lx-crumbs,.r67b.r67b.r67b .s1-crumbs,.r67b.r67b.r67b .px-crumbs,.r67b.r67b.r67b .bf-crumbs,.r67b.r67b.r67b .evd-crumbs{position:relative!important;inset:auto!important;order:1;margin:0!important;padding:12px 20px 0!important;background:transparent!important}
+.r67b.r67b.r67b .s1-hero-in .s1-crumbs,.r67b.r67b.r67b .px-banner-in .px-crumbs,.r67b.r67b.r67b .bf-banner-in .bf-crumbs,.r67b.r67b.r67b .evd-crumbs{padding:0 0 8px!important}
+.r67b.r67b.r67b .lx-crumbs .lx-wrap{padding:0!important}
+.r67b.r67b.r67b .lx-crumbs,.r67b.r67b.r67b .lx-crumbs *,.r67b.r67b.r67b .s1-crumbs *,.r67b.r67b.r67b .px-crumbs,.r67b.r67b.r67b .px-crumbs *,.r67b.r67b.r67b .bf-crumbs,.r67b.r67b.r67b .bf-crumbs *,.r67b.r67b.r67b .evd-crumbs,.r67b.r67b.r67b .evd-crumbs *{color:#6B6A63!important;text-shadow:none!important;font-size:12px!important}
+.r67b.r67b.r67b .lx-crumbs [aria-current],.r67b.r67b.r67b .s1-crumbs [aria-current],.r67b.r67b.r67b .px-crumbs b,.r67b.r67b.r67b .bf-crumbs b,.r67b.r67b.r67b .evd-crumbs b{color:var(--r7-char2)!important}
+.r67b.r67b.r67b :is(h1,h2,p,span,li,b,small,em,i,strong,dt,dd,div):not(.lx-btn):not(.op-pill){text-shadow:none!important}
+.r67b.r67b.r67b :is(.lx-eyebrow,.s1-eyebrow,.px-eyebrow,.eyebrow,.evd-eyebrow,.fs39-local){color:var(--r7-goldtx)!important;opacity:1!important}
+.r67b.r67b.r67b h1{color:var(--r7-char)!important;font-family:var(--lx-serif,"Cormorant Garamond",Georgia,serif)!important;font-weight:400!important;font-size:clamp(34px,9.4vw,44px)!important;line-height:1.02!important;margin:8px 0 0!important;letter-spacing:0!important;max-width:16em}
+.r67b.r67b.r67b h1 em,.r67b.r67b.r67b h1 i{color:var(--r7-goldtx)!important;font-style:italic}
+.r67b.r67b.r67b :is(.sub,.s1-lede,.px-sub,.bf-sub,.lead,p.r43-ans,.fs39-lede,.fs39-injected-ans,.tx>p:not(.lx-eyebrow):not(.fs39-local),.stamp,.stamp b){color:var(--r7-char2)!important;font-size:16px!important;line-height:1.5!important;opacity:1!important}
+.r67b.r67b.r67b .sub{margin-top:10px!important}
+.r67b.r67b.r67b .s1-updated,.r67b.r67b.r67b .s1-updated *{color:#6B6A63!important}
+.r67b.r67b.r67b .s1-updated span{background:var(--r7-gold)!important}
+.r67b.r67b.r67b .s1-hero-note{position:static!important;order:3;color:#6B6A63!important;text-shadow:none!important;font-size:11px!important;padding:0 20px 14px!important;margin:-14px 0 0!important;max-width:none!important;text-align:left!important}
+/* buttons on ivory */
+.r67b.r67b.r67b :is(.lx-btn.ghost,.lx-btn.light,.s1-btn.ghost,.btn.ghostw,.lx-btn.op-call){background:transparent!important;color:var(--r7-char)!important;border:1px solid rgba(31,42,46,.5)!important}
+.r67b.r67b.r67b .s1-btn:not(.ghost){background:var(--r7-char)!important;color:#fff!important;border-color:var(--r7-char)!important}
+.r67b.r67b.r67b .s1-btn .s1-ico{stroke:currentColor}
+.r67b.r67b.r67b .op-ctas .op-go,.r67b.r67b.r67b .lx-btn.op-go{background:var(--r7-gold)!important;border-color:var(--r7-gold)!important;color:#1F2A2E!important}
+.r67b.r67b.r67b .px-banner-cta{display:inline-flex!important;align-items:center;min-height:46px;padding:0 22px!important;border-radius:999px!important;background:var(--r7-char)!important;color:#fff!important;text-shadow:none!important;font:500 12px/1.2 var(--lx-sans,system-ui,sans-serif)!important;letter-spacing:.12em!important;text-transform:uppercase;margin-top:14px!important;width:auto!important;max-width:100%}
+.r67b.r67b.r67b .lx-btn:not(.ghost):not(.light):not(.op-go):not(.op-call){color:#fff!important}
+.r67b.r67b.r67b .stamp{color:var(--r7-char2)!important}.r67b.r67b.r67b .stamp b{color:var(--r7-goldtx)!important}
+/* Jeff inset (senior pages) */
+.r67b.r67b.r67b .op-jeff-cap{color:var(--r7-char2)!important;text-shadow:none!important}
+.r67b.r67b.r67b .op-jeff-frame{box-shadow:0 6px 18px rgba(31,42,46,.18)!important}
+/* px-banner seal stays on the photo */
+.r67b.r67b.r67b .px-banner-seal{position:absolute!important;z-index:3;top:clamp(150px,44vw,236px)!important;right:16px!important;left:auto!important;bottom:auto!important}
+/* event pages: ivory, the event photo stays the visual */
+.r67b.r67-evd{display:block!important;background:radial-gradient(120% 80% at 80% 10%,#FFF7E8 0%,var(--r7-ivory) 45%,var(--r7-sand) 100%)!important}
+.r67b.r67-evd .evd-hero-in{display:grid!important;padding:18px 20px 30px!important;width:auto!important}
+.r67b.r67-evd h1 span{display:block}
+.r67b.r67-evd .evd-hero-date{color:var(--r7-char)!important}
+.r67b.r67-evd .evd-hero-date:before{background:var(--r7-gold)!important}
+.r67b.r67-evd .evd-hero-art:before{border-color:rgba(184,149,90,.35)!important}
+.r67b.r67-evd .evd-hero-art:after{border-color:rgba(184,149,90,.18)!important}
+.r67b.r67-evd .evd-caption{color:#6B6A63!important}
+.r67b.r67-evd .fs39-btn{background:var(--r7-char)!important;color:#fff!important}
+.r67b.r67-evd .evd-halo{opacity:.35!important}
+/* s1 / sp / evd buttons inside copy keep stacking on phones */
+.r67b.r67b.r67b .s1-hero-btns{margin-top:18px!important}
+.r67b.r67b.r67b .ng-cbar-btn.email{color:var(--r7-char)!important}
+/* senior placement town pages: bright photo + Jeff chip */
+.r67b.r67-sp{display:flex!important}
+.r67b.r67-sp>div:not(.photo){padding:16px 20px 24px!important;order:2}
+.r67b.r67-sp>.photo{overflow:visible!important}
+.r67b.r67-sp>.photo>img.on{border-radius:0 0 28px 28px}
+.r67-jeff{position:relative;margin:-34px 0 6px!important;z-index:2;display:inline-flex!important;width:auto!important;align-items:center;gap:10px;background:#fff;border:1px solid rgba(184,149,90,.45);border-radius:999px;padding:5px 14px 5px 5px;box-shadow:0 10px 24px -12px rgba(31,42,46,.4);font:500 12px/1.25 var(--lx-sans,system-ui,sans-serif);color:#3A4549}
+.r67-jeff b{font-weight:500;color:#7E6430}
+.r67-jeff img.r67-jpic{position:static!important;width:44px!important;height:44px!important;border-radius:50%;object-fit:cover;object-position:top;filter:none!important}
+.r67b.r67-sp .eyebrow{margin-top:8px}
+/* deals pages: bright hero around the page's own headline */
+.r67-dhero{display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;align-items:stretch!important;justify-content:flex-start!important;gap:0!important;padding:0!important;background:linear-gradient(180deg,#FBF8F2,#F3EADB)!important;border-radius:0 0 28px 28px;overflow:hidden;margin:0 0 14px!important}
+.r67-dph{position:relative;margin:0!important;width:100%!important;max-width:none!important;height:clamp(200px,54vw,300px);overflow:hidden;padding:0!important}
+.r67-dph img{width:100%!important;max-width:none!important;height:100%!important;object-fit:cover;object-position:50% 30%;display:block;filter:saturate(1.08) brightness(1.04)}
+.r67-dtag{position:absolute;left:14px;bottom:12px;background:rgba(255,255,255,.92);color:#7E6430;font:600 10.5px/1 var(--lx-sans,system-ui,sans-serif);letter-spacing:.18em;text-transform:uppercase;padding:8px 12px;border-radius:999px}
+.r67-dcp{padding:16px 18px 18px}
+.r67-dhero h1{font-family:var(--lx-serif,"Cormorant Garamond",Georgia,serif)!important;font-weight:400!important;font-size:clamp(30px,8.6vw,44px)!important;line-height:1.05!important;color:#1F2A2E!important;margin:0 0 10px!important}
+.r67-dhero .r56-qa-below,.r67-dhero .r42-qa{display:none!important}
+.r67-dhero .r43-qa{margin:10px 0 0!important}
+.r67-dhero .r43-btn,.r67-dhero .fs39-btn{color:#fff!important;background:#1F2A2E!important}
+.r67-cmp{margin:26px 0}
+/* legal pages + Naples Map */
+.r67-band{margin:6px 0 18px;height:clamp(150px,40vw,240px);border-radius:22px;overflow:hidden;box-shadow:0 14px 30px -20px rgba(31,42,46,.45)}
+.r67-band img{width:100%;height:100%;object-fit:cover;object-position:50% 40%;display:block;filter:saturate(1.08) brightness(1.04)}
+.r67-nmg{margin-top:18px;margin-bottom:8px}
+/* flyers: the flyer art on the first screen */
+.r67-flyer .tng-flyer-hero .fs39-injected-cta{display:none!important}
+.r67-flyer .tng-flyer-hero{padding-bottom:6px!important}
+@media (max-width:899px){
+ .r67-flyer .tng-flyer-intro{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+ .r67-flyer .tng-flyer-hero h1{margin-top:4px!important}
+ /* Ask Jeff: the hook shows on the first screen */
+ .aj-hero .aj-portrait img{max-height:300px;object-fit:cover;object-position:50% 18%}
+}
+/* desktop: two columns, photo framed on the right */
+@media (min-width:900px){
+ .r67b{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);grid-template-rows:auto 1fr auto;column-gap:clamp(32px,4vw,64px);padding:8px max(32px,calc((100vw - 1240px)/2)) 44px!important;min-height:0!important}
+ .r67b>.ph,.r67b>.s1-hero-pic,.r67b>.px-banner-ph,.r67b>img,.r67b>.photo{grid-column:2;grid-row:1 / span 3;align-self:center;height:clamp(340px,34vw,460px)!important;border-radius:26px!important;margin:24px 0 0!important;box-shadow:0 30px 60px -34px rgba(31,42,46,.55),0 0 0 1px rgba(184,149,90,.35),18px 18px 0 -2px #EFE4CC!important}
+ .r67b.r67b.r67b .lx-crumbs{grid-column:1;grid-row:1;padding:22px 0 0!important}
+ .r67b.r67b.r67b .lx-crumbs .lx-wrap{max-width:none!important;margin:0!important}
+ .r67b.r67b.r67b .copy,.r67b.r67b.r67b .s1-hero-in,.r67b.r67b.r67b .px-banner-in,.r67b.r67b.r67b .bf-banner-in{grid-column:1;grid-row:2;align-self:center;padding:10px 0 8px!important}
+ .r67b.r67b.r67b .s1-hero-note{grid-column:1;grid-row:3;padding:6px 0 0!important;margin:0!important}
+ .r67b.r67b.r67b h1{font-size:clamp(44px,4.4vw,64px)!important;max-width:14em}
+ .r67b.r67b.r67b .sub,.r67b.r67b.r67b .s1-lede,.r67b.r67b.r67b .px-sub,.r67b.r67b.r67b .bf-sub{font-size:17.5px!important;max-width:34em}
+ .r67b.r67-nh{display:block!important;padding:8px max(32px,calc((100vw - 1240px)/2)) 44px!important}
+ .r67b.r67-nh .box{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);column-gap:56px;align-items:center}
+ .r67b.r67-nh .box>img{grid-column:2;grid-row:1;height:420px!important;border-radius:26px!important;margin-top:24px!important}
+ .r67b.r67-nh .txt{grid-column:1;grid-row:1;padding:0!important}
+ .r67b.r67-evd{display:block!important;padding:0!important}
+ .r67b.r67-evd .evd-hero-in{width:min(1180px,calc(100% - 64px))!important;margin:0 auto!important;grid-template-columns:1.1fr .9fr!important;padding:36px 0 70px!important}
+ .r67b.r67b.r67-sp{display:grid!important;grid-template-rows:1fr;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)!important}
+ .r67b.r67b.r67-sp>.photo{grid-column:2!important;grid-row:1!important}
+ .r67b.r67-sp>div:not(.photo){grid-column:1;grid-row:1;align-self:center;padding:30px 0!important}
+ .r67b.r67-sp>.photo{grid-row:1}
+ .r67-dhero{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,.95fr);align-items:center;border-radius:28px;margin:18px 0 18px!important}
+ .r67-dph{order:2;height:100%;min-height:360px}
+ .r67-dcp{order:1;padding:34px 40px}
+ .r67-band{height:240px}
+ .r67-nmh .nm-wrap{display:block}
+}
+@media (prefers-reduced-motion:reduce){.r67b.r67b.r67b img{animation:none!important;transition:none!important}}
+
+.r67b.r67b.r67b .px-sub{background:none!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;backdrop-filter:none!important;text-transform:none!important;letter-spacing:0!important;font-weight:400!important;font-family:var(--lx-sans,system-ui,sans-serif)!important;margin-top:10px!important}
+</style><style id="ng-r104-css">.r104-pop{background:#FBF8F3;border-top:1px solid #E7DCCB;border-bottom:1px solid #E7DCCB;padding:26px 0}.r104-pop .in{max-width:1180px;margin:0 auto;padding:0 40px}.r104-pop h2{font-size:clamp(20px,2.2vw,26px);margin:0 0 14px;color:#1F3A4D}.r104-pop .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px 28px}.r104-pop .c b{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#8A6A3F;margin-bottom:4px}.r104-pop .c a{display:block;color:#1F3A4D;text-decoration:underline;text-underline-offset:3px;line-height:1.55;font-size:15px}.r104-upd{font-size:14px;color:#5b6770;margin:6px 0 0}h1.sc-hl .sc-hl-3{display:block;font-size:clamp(15px,1.9vw,21px);font-weight:600;letter-spacing:.01em;line-height:1.3;margin-top:.55em;text-transform:none;font-family:inherit}@media(max-width:700px){.r104-pop .in{padding:0 20px}}</style><style id="sp-preview-css">
+.sp-banner{background:#1f3b4d;color:#fff;font:500 13px/1.35 Jost,system-ui,sans-serif;text-align:center;padding:7px 12px;letter-spacing:.02em}
+.sp-banner b{color:#f1d9a6}
+.sp-sec{padding-top:28px;padding-bottom:28px}
+.sp-wkmore{text-align:center;margin:16px 0 0}
+.sp-chips{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sp-chips a{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:13px 12px;border:1px solid #e6ddce;border-radius:12px;background:#fff;color:#2b2926;text-decoration:none;font-weight:500;font-size:14.5px;line-height:1.25;box-shadow:0 2px 8px rgba(43,41,38,.06)}
+.sp-chips a span{color:#8f7142}
+.sp-q{border:1px solid #e6ddce;border-radius:12px;background:#fff;padding:12px 14px;margin-top:12px}
+.sp-q summary{font-weight:600;cursor:pointer}
+.sp-q p{margin:8px 0 0}
+.sp-local{margin-top:18px}
+.sp-local h3{margin:4px 0 8px}
+.sp-local ul{margin:0;padding-left:18px}
+.sp-local li{margin:0 0 8px}
+.sp-local small{color:#857b6e}
+.sp-tip{margin:6px 0 0}
+@media(min-width:768px){.sp-chips{grid-template-columns:repeat(5,1fr)}.sp-wk3{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body class="wp-singular page-template-default page page-id-26 wp-embed-responsive wp-theme-hello-elementor wp-child-theme-hello-naplesguy tribe-no-js ng-home-paradise hello-elementor-default elementor-default elementor-kit-5 elementor-page elementor-page-26 ng-lx-front">
+<div class="sp-banner" role="note"><b>PREVIEW</b> · Simpler homepage &amp; menu for Jeff to review · <a href="https://thenaplesguy.com/" style="color:#fff;text-decoration:underline">See the current live homepage</a></div>
+<a class="lx-skip" href="#lx-main">Skip to content</a>
+<header class="lxh" role="banner"><div class="in">
+  <a class="logo" href="https://thenaplesguy.com/" aria-label="The Naples Guy home">
+    <picture><source type="image/webp" srcset="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/logo-no-senior-resources-300w.webp"><img decoding="async" src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/logo-no-senior-resources.png" alt="The Naples Guy, Jeff Silberman" width="220" height="68"></picture>
+  </a>
+  <nav class="nav" aria-label="Main sections">
+<div class="item"><a class="on" href="https://thenaplesguy.com/" aria-current="page">Home</a></div>
+<div class="item"><a href="https://thenaplesguy.com/family-events/">Family Events</a><button type="button" class="arr" aria-expanded="false" aria-controls="lx-mega-family" aria-label="Show the Family Events menu"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1 3l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button><div class="mega" id="lx-mega-family"><div class="in2 sr"><div class="sg"><ul><li><a href="https://thenaplesguy.com/naples-events-this-weekend/">This Weekend</a></li><li><a href="https://thenaplesguy.com/family-events/holiday/">Holiday &amp; Christmas Events</a></li><li><a href="https://thenaplesguy.com/family-events/free/">Free Family Fun</a></li><li><a href="https://thenaplesguy.com/registrations/">Camps &amp; Classes</a></li><li><a href="https://thenaplesguy.com/school-day-off/">School Days Off</a></li><li><a href="https://thenaplesguy.com/things-to-do-with-kids-naples/">Things to Do with Kids</a></li><li><a href="https://thenaplesguy.com/local-flyers/">Local Flyers</a></li></ul></div></div></div></div>
+<div class="item"><a href="https://thenaplesguy.com/nights-out/">Nights Out</a></div>
+<div class="item"><a href="https://thenaplesguy.com/senior-care/">Senior Care</a><button type="button" class="arr" aria-expanded="false" aria-controls="lx-mega-senior" aria-label="Show the Senior Care menu"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1 3l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button><div class="mega" id="lx-mega-senior"><div class="in2 sr"><div class="sg"><ul><li><a href="https://thenaplesguy.com/senior-care/find-the-right-fit/">Find the Right Fit</a></li><li><a href="https://thenaplesguy.com/senior-placement-agency-naples/">Senior Placement Help</a></li><li><a href="https://thenaplesguy.com/senior-care/assisted-living/">Types of Care</a></li><li><a href="https://thenaplesguy.com/senior-care/paying-for-care/">Paying for Care</a></li><li><a href="https://thenaplesguy.com/senior-care/support-groups/">Caregiver Support &amp; Help</a></li><li><a href="https://thenaplesguy.com/senior-care/directory/">Senior Care Directory</a></li></ul></div></div></div></div>
+<div class="item"><a href="https://thenaplesguy.com/real-estate/">Real Estate</a><button type="button" class="arr" aria-expanded="false" aria-controls="lx-mega-live" aria-label="Show the Real Estate menu"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1 3l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button><div class="mega" id="lx-mega-live"><div class="in2 sr"><div class="sg"><ul><li><a href="https://thenaplesguy.com/where-to-live-in-naples/">Where to Live &amp; Communities</a></li><li><a href="https://thenaplesguy.com/compare-communities/">Compare Communities</a></li><li><a href="https://thenaplesguy.com/real-estate/neighborhoods/">Neighborhoods</a></li><li><a href="https://thenaplesguy.com/real-estate/buying-in-naples/">Buying &amp; Selling</a></li><li><a href="https://thenaplesguy.com/new-to-naples/">Moving to Naples</a></li></ul></div></div></div></div>
+<div class="item"><a href="https://thenaplesguy.com/deals/">Deals</a><button type="button" class="arr" aria-expanded="false" aria-controls="lx-mega-deals" aria-label="Show the Deals menu"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1 3l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button><div class="mega" id="lx-mega-deals"><div class="in2 sr"><div class="sg"><ul><li><a href="https://thenaplesguy.com/top-10-deals/">Top 10 Deals</a></li><li><a href="https://thenaplesguy.com/holiday-deals/">Holiday Deals</a></li><li><a href="https://thenaplesguy.com/temu-finds/">Temu Finds</a></li><li><a href="https://thenaplesguy.com/gift-ideas/">Gift Ideas</a></li></ul></div></div></div></div>
+<div class="item"><a href="https://thenaplesguy.com/websites-by-jeff/">Need a Website?</a><button type="button" class="arr" aria-expanded="false" aria-controls="lx-mega-web" aria-label="Show the Need a Website? menu"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1 3l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button><div class="mega" id="lx-mega-web"><div class="in2 sr"><div class="sg"><ul><li><a href="https://thenaplesguy.com/websites-by-jeff/sample-designs/">Sample Designs</a></li><li><a href="https://thenaplesguy.com/websites-by-jeff/#pricing">Pricing</a></li><li><a href="https://thenaplesguy.com/websites-by-jeff/ai-chatbot-naples/">AI &amp; Automation</a></li><li><a href="https://thenaplesguy.com/websites-by-jeff/local-seo-naples/">Local SEO &amp; Google</a></li></ul></div></div></div></div>
+<div class="item"><a href="https://thenaplesguy.com/featured/">Featured</a></div>
+</nav>
+  <button type="button" class="aj-open" data-aj-open aria-controls="aj-ov" aria-expanded="false" aria-label="Ask Jeff: search the guide (press /)" title="Ask Jeff: search the guide (press /)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Ask Jeff</span></button>
+    <a class="call" href="tel:+16095758626" aria-label="Call/Text Jeff at 609-575-8626" title="Call or Text Jeff at 609-575-8626"><img class="pic" src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/jeff-silberman-the-naples-guy.webp" width="28" height="28" alt="" decoding="async" fetchpriority="low"><span class="t">Call/Text Jeff</span></a>
+  <button class="burger" type="button" aria-label="Open menu" aria-controls="lxd" aria-expanded="false"><i></i><i></i><i></i></button>
+</div></header>
+<div class="aj-ov" id="aj-ov" hidden><div class="aj-ov-bg" data-aj-close></div><div class="aj-ov-in" role="dialog" aria-modal="true" aria-labelledby="aj-ov-h"><p class="lx-eyebrow" id="aj-ov-h">Ask Jeff · Search the Naples guide</p><div class="aj-search is-ov" data-aj="ov"><form class="aj-form" role="search" action="https://thenaplesguy.com/" method="get"><label class="aj-sr" for="aj-q-ov">Ask Jeff: search the Naples guide</label><span class="aj-tag" aria-hidden="true">Ask Jeff</span><input id="aj-q-ov" name="s" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="aj-res-ov" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Ask Jeff: “dance classes for my 6-year-old in Estero”" data-ph-short="Ask Jeff: camps, beaches, care…"><button class="aj-go" type="submit" aria-label="Search"><svg class="lx-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Search</span></button><button class="aj-x" type="button" data-aj-close aria-label="Close search">&times;</button></form><div class="aj-res" id="aj-res-ov" role="listbox" aria-label="Search results" hidden></div><div class="aj-try"><span>Try</span><button type="button" data-q="Dance classes for my 6-year-old in Estero">Dance classes for my 6-year-old in Estero</button><button type="button" data-q="Things to do this weekend">Things to do this weekend</button><button type="button" data-q="Assisted living in Bonita Springs">Assisted living in Bonita Springs</button><button type="button" data-q="Swim lessons for a 4 year old" class="x">Swim lessons for a 4 year old</button><button type="button" data-q="Beach parking" class="x">Beach parking</button></div><p class="aj-sr" aria-live="polite" data-aj-live></p></div><p class="aj-ov-call">Can’t find it? <a href="tel:+16095758626">Call or Text Jeff at 609-575-8626</a></p></div></div><div class="lxd" id="lxd" aria-hidden="true"><div class="pane" role="dialog" aria-modal="true" aria-label="Menu">
+  <button class="x" type="button" aria-label="Close menu">&times;</button>
+  <a class="big home" href="https://thenaplesguy.com/">Home</a>
+  <div class="dh"><a class="big" href="https://thenaplesguy.com/family-events/">Family Events</a><button type="button" class="chev" aria-expanded="false" aria-controls="lxd-fam" aria-label="Show Family Events pages"><svg width="12" height="12" viewBox="0 0 10 10" aria-hidden="true"><path d="M1 3l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button></div>
+  <div class="grp" id="lxd-fam" hidden><a class="sm" href="https://thenaplesguy.com/naples-events-this-weekend/">This Weekend</a><a class="sm" href="https://thenaplesguy.com/family-events/holiday/">Holiday &amp; Christmas Events</a><a class="sm" href="https://thenaplesguy.com/family-events/free/">Free Family Fun</a><a class="sm" href="https://thenaplesguy.com/registrations/">Camps &amp; Classes</a><a class="sm" href="https://thenaplesguy.com/school-day-off/">School Days Off</a><a class="sm" href="https://thenaplesguy.com/things-to-do-with-kids-naples/">Things to Do with Kids</a><a class="sm" href="https://thenaplesguy.com/local-flyers/">Local Flyers</a></div>
+  <a class="big" href="https://thenaplesguy.com/nights-out/">Nights Out</a>
+  <div class="dh"><a class="big" href="https://thenaplesguy.com/senior-care/">Senior Care</a><button type="button" class="chev" aria-expanded="false" aria-controls="lxd-sr" aria-label="Show Senior Care pages"><svg width="12" height="12" viewBox="0 0 10 10" aria-hidden="true"><path d="M1 3l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button></div>
+  <div class="grp" id="lxd-sr" hidden><a class="sm" href="https://thenaplesguy.com/senior-care/find-the-right-fit/">Find the Right Fit</a><a class="sm" href="https://thenaplesguy.com/senior-placement-agency-naples/">Senior Placement Help</a><a class="sm" href="https://thenaplesguy.com/senior-care/assisted-living/">Types of Care</a><a class="sm" href="https://thenaplesguy.com/senior-care/paying-for-care/">Paying for Care</a><a class="sm" href="https://thenaplesguy.com/senior-care/support-groups/">Caregiver Support &amp; Help</a><a class="sm" href="https://thenaplesguy.com/senior-care/directory/">Senior Care Directory</a></div>
+  <div class="dh"><a class="big" href="https://thenaplesguy.com/real-estate/">Real Estate</a><button type="button" class="chev" aria-expanded="false" aria-controls="lxd-live" aria-label="Show Real Estate pages"><svg width="12" height="12" viewBox="0 0 10 10" aria-hidden="true"><path d="M1 3l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button></div>
+  <div class="grp" id="lxd-live" hidden><a class="sm" href="https://thenaplesguy.com/where-to-live-in-naples/">Where to Live &amp; Communities</a><a class="sm" href="https://thenaplesguy.com/compare-communities/">Compare Communities</a><a class="sm" href="https://thenaplesguy.com/real-estate/neighborhoods/">Neighborhoods</a><a class="sm" href="https://thenaplesguy.com/real-estate/buying-in-naples/">Buying &amp; Selling</a><a class="sm" href="https://thenaplesguy.com/new-to-naples/">Moving to Naples</a></div>
+  <div class="dh"><a class="big" href="https://thenaplesguy.com/deals/">Deals</a><button type="button" class="chev" aria-expanded="false" aria-controls="lxd-deals" aria-label="Show Deals pages"><svg width="12" height="12" viewBox="0 0 10 10" aria-hidden="true"><path d="M1 3l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button></div>
+  <div class="grp" id="lxd-deals" hidden><a class="sm" href="https://thenaplesguy.com/top-10-deals/">Top 10 Deals</a><a class="sm" href="https://thenaplesguy.com/holiday-deals/">Holiday Deals</a><a class="sm" href="https://thenaplesguy.com/temu-finds/">Temu Finds</a><a class="sm" href="https://thenaplesguy.com/gift-ideas/">Gift Ideas</a></div>
+  <div class="dh"><a class="big" href="https://thenaplesguy.com/websites-by-jeff/">Need a Website?</a><button type="button" class="chev" aria-expanded="false" aria-controls="lxd-web" aria-label="Show Need a Website? pages"><svg width="12" height="12" viewBox="0 0 10 10" aria-hidden="true"><path d="M1 3l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button></div>
+  <div class="grp" id="lxd-web" hidden><a class="sm" href="https://thenaplesguy.com/websites-by-jeff/sample-designs/">Sample Designs</a><a class="sm" href="https://thenaplesguy.com/websites-by-jeff/#pricing">Pricing</a><a class="sm" href="https://thenaplesguy.com/websites-by-jeff/ai-chatbot-naples/">AI &amp; Automation</a><a class="sm" href="https://thenaplesguy.com/websites-by-jeff/local-seo-naples/">Local SEO &amp; Google</a></div>
+  <div class="dh"><a class="big" href="https://thenaplesguy.com/naples-resource-guide/">Local Guide</a><button type="button" class="chev" aria-expanded="false" aria-controls="lxd-here" aria-label="Show Local Guide pages"><svg width="12" height="12" viewBox="0 0 10 10" aria-hidden="true"><path d="M1 3l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button></div>
+  <div class="grp" id="lxd-here" hidden><a class="sm" href="https://thenaplesguy.com/naples-news/">Naples News</a><a class="sm" href="https://thenaplesguy.com/hurricane-prep-naples/">Hurricane Prep</a><a class="sm" href="https://thenaplesguy.com/about-me/">About Jeff</a></div>
+  <a class="big" href="https://thenaplesguy.com/featured/">Featured Businesses</a>
+  <a class="sm" href="https://thenaplesguy.com/partner-with-us/">For Businesses: Get Featured, Send a Flyer, Add an Event</a>
+  <a class="lx-btn r7gold" href="tel:+16095758626">Call or Text Jeff at 609-575-8626</a>
+</div></div>
+<div id="lx-main">
+<main class="lx-page lx-home sp-home">
+<section class="hs-hero hs-a" aria-label="The Naples Guy" data-fade><div class="ph"><img class="on" src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/hero-family-multigen-beach-1600w.webp" srcset="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/hero-family-multigen-beach-400w.webp 400w, https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/hero-family-multigen-beach-800w.webp 800w, https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/hero-family-multigen-beach-1200w.webp 1200w, https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/hero-family-multigen-beach-1600w.webp 1600w" sizes="100vw" width="1600" height="1067" decoding="async" style="object-position:50% 40%" alt="Three generations of a family walking together on a sunny Naples beach" loading="eager" fetchpriority="high"><img loading="lazy" data-src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/old-naples-pier-1600w.webp" data-srcset="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/old-naples-pier-400w.webp 400w, https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/old-naples-pier-800w.webp 800w, https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/old-naples-pier-1200w.webp 1200w, https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/old-naples-pier-1600w.webp 1600w" sizes="100vw" width="1600" height="1067" decoding="async" style="object-position:50% 50%" alt="" aria-hidden="true" data-alt="The Naples Pier and a white-sand beach on a sunny day"><img loading="lazy" data-src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/pier-golden-1600w.webp" data-srcset="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/pier-golden-400w.webp 400w, https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/pier-golden-800w.webp 800w, https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/pier-golden-1200w.webp 1200w, https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/pier-golden-1600w.webp 1600w" sizes="100vw" width="1600" height="1067" decoding="async" style="object-position:50% 55%" alt="" aria-hidden="true" data-alt="The Naples Pier at sunset under a golden sky"><img loading="lazy" data-src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/vanderbilt-beach-gulf-1600w.webp" data-srcset="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/vanderbilt-beach-gulf-400w.webp 400w, https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/vanderbilt-beach-gulf-800w.webp 800w, https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/vanderbilt-beach-gulf-1200w.webp 1200w, https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/vanderbilt-beach-gulf-1600w.webp 1600w" sizes="100vw" width="1600" height="1067" decoding="async" style="object-position:50% 55%" alt="" aria-hidden="true" data-alt="Vanderbilt Beach in Naples with soft white sand and the blue Gulf"><img loading="lazy" data-src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/hero-aerial-palms-turquoise-1600w.webp" data-srcset="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/hero-aerial-palms-turquoise-400w.webp 400w, https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/hero-aerial-palms-turquoise-600w.webp 600w, https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/hero-aerial-palms-turquoise-800w.webp 800w, https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/hero-aerial-palms-turquoise-1200w.webp 1200w, https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/hero-aerial-palms-turquoise-1600w.webp 1600w" sizes="100vw" width="1600" height="1067" decoding="async" style="object-position:50% 45%" alt="" aria-hidden="true" data-alt="Aerial view of coconut palms along a white-sand beach and clear green-turquoise water in Naples, Florida"></div><button type="button" class="hs-pause" aria-pressed="false" aria-label="Pause the photo slideshow" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="p" d="M9 6v12M15 6v12"/><path class="g" d="M8 5l11 7-11 7z"/></svg></button><div class="hs-copy"><div class="lx-wrap"><h1 class="sc-hl"><span class="sc-hl-1">The Naples</span> <span class="sc-hl-2">Guy</span> <span class="sc-hl-3">Things to Do in Naples This Weekend, Family Events &amp; Local Guide</span></h1><p class="hs-k fs39-k">Naples to Fort Myers</p><p class="fs39-lede"><span class="r56-l-long">The Naples Guy is your Naples resource guide: senior care, communities, family events and local news in one place, with official sources and a local you can call.</span><span class="r56-l-short">Your Naples resource guide: senior care, real estate, family events and deals, from a local you can call.</span></p><nav class="fs39-btns sp-btns" aria-label="Main sections"><a class="fs39-btn fs39-wk" href="https://thenaplesguy.com/naples-events-this-weekend/"><span aria-hidden="true">📅</span> This Weekend</a><a class="fs39-btn" href="https://thenaplesguy.com/family-events/">Family Events</a><a class="fs39-btn" href="https://thenaplesguy.com/nights-out/">Nights Out</a><a class="fs39-btn" href="https://thenaplesguy.com/senior-care/">Senior Care</a><a class="fs39-btn" href="https://thenaplesguy.com/real-estate/">Real Estate</a><a class="fs39-btn" href="https://thenaplesguy.com/deals/">Deals</a><a class="fs39-btn" href="https://thenaplesguy.com/websites-by-jeff/">Need a Website?</a></nav></div></div><a class="hs-down" href="#sp-weekend" aria-label="Scroll to this weekend"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></a></section>
+<section class="r56-bw sp-sec" id="sp-weekend" aria-labelledby="r56-bw-h" data-ng-strip><div class="lx-wrap"><div class="r56-bw-hd"><h2 id="r56-bw-h">Best of Naples <em>This Weekend</em></h2><a class="r56-bw-all" href="https://thenaplesguy.com/naples-events-this-weekend/">See all weekend events <span aria-hidden="true">→</span></a></div><ul class="r56-bw-grid sp-wk3"><li data-ng-last="2026-12-19"><a class="r56-bw-card r42-lift" href="https://thenaplesguy.com/family-events/festival-of-trees-naples-players/"><span class="ph"><img width="900" height="1200" src="https://thenaplesguy.com/wp-content/uploads/fe-events/a77c78c0f7850c93.webp" srcset="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/perf/event-images/a77c78c0f7850c93-400w.webp 400w, https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/perf/event-images/a77c78c0f7850c93-800w.webp 800w, https://thenaplesguy.com/wp-content/uploads/fe-events/a77c78c0f7850c93.webp 900w" sizes="(max-width:700px) 46vw, 25vw" alt="The Big Fish Tree at The Naples Players Festival of Trees" loading="lazy" decoding="async"><span class="tag">Everyone</span><span class="free">Free</span></span><span class="bd"><b>Festival of Trees</b><span class="when">Fri–Sat · Dec 18–19</span><span class="town">Naples</span></span></a></li><li data-ng-last="2026-12-19"><a class="r56-bw-card r42-lift" href="https://thenaplesguy.com/family-events/holiday-family-festival-at-burroughs-home-gardens/"><span class="ph"><img width="640" height="427" src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/ng-seo/naples-christmas-events-holiday-lights-640.webp" alt="Palm trees wrapped in warm Christmas lights at dusk" loading="lazy" decoding="async"><span class="tag">Kids &amp; Families</span><span class="free">Free</span></span><span class="bd"><b>Holiday Family Festival at Burroughs Home &amp; Gardens</b><span class="when">Sat, Dec 19 · 11 AM</span><span class="town">Fort Myers</span></span></a></li><li data-ng-last="2026-12-19"><a class="r56-bw-card r42-lift" href="https://thenaplesguy.com/family-events/hands-on-history-family-day-homemade-holidays-collier-museum/"><span class="ph"><img width="640" height="427" src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/ng-seo/naples-christmas-events-holiday-lights-640.webp" alt="Palm trees wrapped in warm Christmas lights at dusk" loading="lazy" decoding="async"><span class="tag">Kids &amp; Families</span><span class="free">Free</span></span><span class="bd"><b>Hands-On History Family Day: Homemade Holidays (Collier Museum)</b><span class="when">Sat, Dec 19 · 3 PM</span><span class="town">East Naples</span></span></a></li></ul><p class="sp-wkmore"><a class="lx-btn" href="https://thenaplesguy.com/naples-events-this-weekend/">See all 63 weekend events →</a></p></div></section>
+<section class="lx-sec sp-sec sp-more" aria-labelledby="sp-more-h"><div class="lx-wrap"><h2 class="lx-h2" id="sp-more-h">More of <em>the guide</em></h2><ul class="sp-chips"><li><a href="https://thenaplesguy.com/registrations/">Camps &amp; Classes <span aria-hidden="true">→</span></a></li><li><a href="https://thenaplesguy.com/school-day-off/">School Days Off <span aria-hidden="true">→</span></a></li><li><a href="https://thenaplesguy.com/things-to-do-with-kids-naples/">Things to Do with Kids <span aria-hidden="true">→</span></a></li><li><a href="https://thenaplesguy.com/local-flyers/">Local Flyers <span aria-hidden="true">→</span></a></li><li><a href="https://thenaplesguy.com/compare-communities/">Compare Communities <span aria-hidden="true">→</span></a></li><li><a href="https://thenaplesguy.com/new-to-naples/">Moving to Naples <span aria-hidden="true">→</span></a></li><li><a href="https://thenaplesguy.com/holiday-deals/">Holiday Deals <span aria-hidden="true">→</span></a></li><li><a href="https://thenaplesguy.com/family-events/beaches/">Beaches &amp; Weather <span aria-hidden="true">→</span></a></li><li><a href="https://thenaplesguy.com/naples-news/">Naples News <span aria-hidden="true">→</span></a></li><li><a href="https://thenaplesguy.com/naples-resource-guide/">Naples Resource Guide <span aria-hidden="true">→</span></a></li></ul></div></section>
+<section class="ng-fh lx-sec" aria-labelledby="ng-fh-h"><div class="lx-wrap"><p class="ng-fh-k">Featured on The Naples Guy</p><h2 id="ng-fh-h" class="ng-fh-h">Local businesses <em>worth knowing</em></h2><ul class="ng-fh-list"><li><a href="https://thenaplesguy.com/ultimate-resource-healthcare-navigators/" data-ng-ev="featured_home_click"><picture class="ng-fpr-logo ng-fh-logo"><source srcset="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/partners/urhn-logo.webp" type="image/webp"><img src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/partners/urhn-logo.png" alt="Ultimate Resource Healthcare Navigators logo" loading="lazy" decoding="async" width="340" height="65"></picture><b>Ultimate Resource Healthcare Navigators</b><span>Senior living and healthcare navigation · Fort Myers</span></a></li><li><a href="https://thenaplesguy.com/citrus-circus-center-bonita-springs/" data-ng-ev="featured_home_click"><b>Citrus Circus Center</b><span>Circus classes and parties · Bonita Springs</span></a></li><li><a href="https://thenaplesguy.com/local-favorites/#ng-fp" data-ng-ev="featured_home_click"><b>The Artisan Market of Naples</b><span>Local makers&#039; market · East Naples</span></a></li><li><a href="https://thenaplesguy.com/flyer/art-walk-bonita/" data-ng-ev="featured_home_click"><b>Art Walk Bonita</b><span>Free monthly art walk · Downtown Bonita Springs</span></a></li><li><a href="https://thenaplesguy.com/another-broken-egg-cafe-naples/" data-ng-ev="featured_home_click"><b>Another Broken Egg Cafe</b><span>Southern-inspired brunch · East Naples</span></a></li><li><a href="https://thenaplesguy.com/deromos-gourmet-market-bonita-springs/" data-ng-ev="featured_home_click"><b>DeRomo&#039;s Gourmet Market &amp; Restaurant</b><span>Italian restaurant and market · Bonita Springs</span></a></li></ul><p class="ng-fh-more"><a href="https://thenaplesguy.com/featured/">See all featured businesses</a> <span aria-hidden="true">·</span> <a href="https://thenaplesguy.com/partner-with-us/#get-featured">Get your business featured</a></p></div></section>
+<section class="lx-sec sp-sec sp-faq" aria-labelledby="sp-faq-h"><div class="lx-wrap"><p class="lx-eyebrow">Good to know</p><h2 class="lx-h2" id="sp-faq-h">Quick <em>answer</em></h2><details class="sp-q" open><summary>How much is beach parking in Naples?</summary><p>City of Naples beach-end meters charge $5.00 per hour ($2.50 minimum). Collier County beach parks like Vanderbilt Beach Park and Clam Pass charge non-residents a flat $10 per day, and Collier residents park free with a county beach permit.</p></details><div class="sp-local"><p class="lx-eyebrow">Local tips</p><h3>What Locals Say</h3><ul><li>Traffic east of I-75 is a sore spot for locals, and one called the area between I-75 and US-41 &ldquo;the sweet spot.&rdquo; <small>Reddit</small></li><li>Locals are blunt that no-fee beach parking is rare for visitors: most Naples beach spots are either permit-only or metered. <small>Reddit</small></li></ul><p class="sp-tip"><a href="https://thenaplesguy.com/#local-tips">More local tips, or share a better tip →</a></p></div></div></section>
+<section class="lx-close" aria-label="Contact Jeff"><div class="bgph"><img src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/pier-golden.webp" alt="" loading="lazy" decoding="async" width="1600" height="1069" srcset="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/pier-golden-400w.webp 400w, https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/pier-golden-800w.webp 800w, https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/pier-golden-1200w.webp 1200w, https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/pier-golden.webp 1600w" sizes="100vw"></div><div class="lx-wrap">
+<div class="jp"><img src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/jeff-seated-white-shirt-card.webp" alt="Jeff Silberman, The Naples Guy" loading="lazy" decoding="async" width="1122" height="760" srcset="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/jeff-seated-white-shirt-card-400w.webp 400w, https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/jeff-seated-white-shirt-card-800w.webp 800w, https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/img/jeff-seated-white-shirt-card.webp 1122w" sizes="140px" style="object-position:50% 30%"></div>
+<div><p class="lx-eyebrow">A real person behind the guide</p><h2>Have a question? <em>Ask Jeff.</em></h2><p>Jeff Silberman, The Naples Guy, keeps this guide current for families, seniors and newcomers from Naples to Fort Myers.</p></div>
+<div><a class="tel" href="tel:+16095758626"><small>Call or Text Jeff</small>609-575-8626</a><p class="upd">Updated Friday, Dec 18, 2026</p></div>
+</div></section>
+	</main>
+<footer class="lxf" aria-label="Site footer"><div class="lx-wrap">
+  <div class="top">
+    <div class="brand">
+      <a href="https://thenaplesguy.com/" aria-label="The Naples Guy, home"><picture><source type="image/webp" srcset="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/logo-no-senior-resources.webp"><img src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/logo-no-senior-resources.png" alt="The Naples Guy, Jeff Silberman" width="180" height="56" loading="lazy" decoding="async"></picture></a>
+      <p>The Naples Guy: the Naples resource guide for families, seniors and newcomers, from Naples to Fort Myers.</p>
+      <p class="lxf-find">Find us fast: Google &ldquo;The Naples Guy&rdquo;</p>
+      <p><a href="tel:+16095758626">Call or Text Jeff at 609-575-8626</a><br><a href="mailto:TheNaplesGuyJeff@gmail.com">TheNaplesGuyJeff@gmail.com</a></p>
+    </div>
+    <div><h2 class="lxf-h">Family</h2><ul>
+      <li><a href="https://thenaplesguy.com/family-events/">Family Events</a></li>
+      <li><a href="https://thenaplesguy.com/local-flyers/">Local Flyers</a></li>
+      <li><a href="https://thenaplesguy.com/local-flyers/#lf-send">Send Us Your Flyer</a></li>
+      <li><a href="https://thenaplesguy.com/naples-events-this-weekend/">This Weekend</a></li>
+      <li><a href="https://thenaplesguy.com/school-day-off/">Things to Do on School Days Off</a></li>
+      <li><a href="https://thenaplesguy.com/registrations/">Open for Registration Now</a></li>
+      <li><a href="https://thenaplesguy.com/things-to-do-with-kids-naples/">Places Around Town</a></li>
+      <li><a href="https://thenaplesguy.com/family-events/beaches/">Beaches &amp; Parks</a></li>
+      <li><a href="https://thenaplesguy.com/family-resources/">Family Resources</a></li>
+    </ul></div>
+    <div><h2 class="lxf-h">Seasonal</h2><ul>
+      <li><a href="https://thenaplesguy.com/naples-christmas-events/">Holiday Events in Naples</a></li>
+      <li><a href="https://thenaplesguy.com/winter-break-camps-naples/">Winter Break Camps</a></li>
+      <li><a href="https://thenaplesguy.com/family-events/thanksgiving/">Thanksgiving Week</a></li>
+      <li><a href="https://thenaplesguy.com/mercato-events/">Mercato Events</a></li>
+      <li><a href="https://thenaplesguy.com/ave-maria-events/">Ave Maria Events</a></li>
+      <li><a href="https://thenaplesguy.com/holiday-deals/">Amazon Holiday Deals</a></li>
+      <li><a href="https://thenaplesguy.com/amazon-finds-under-20/">Amazon Finds Under $20</a></li>
+      <li><a href="https://thenaplesguy.com/family-deals/">Family Deals</a></li>
+      <li><a href="https://thenaplesguy.com/temu-finds/">Temu Finds</a></li>
+    </ul></div>
+    <div><h2 class="lxf-h">Senior &amp; Home</h2><ul>
+      <li><a href="https://thenaplesguy.com/senior-care/">Senior Living</a></li>
+      <li><a href="https://thenaplesguy.com/senior-care/senior-living-costs/">Senior Living Costs</a></li>
+      <li><a href="https://thenaplesguy.com/real-estate/">Neighborhoods &amp; Real Estate</a></li>
+      <li><a href="https://thenaplesguy.com/where-to-live-in-naples/">Where to Live</a></li>
+      <li><a href="https://thenaplesguy.com/compare-communities/">Compare Communities</a></li>
+      <li><a href="https://thenaplesguy.com/hurricane-prep-naples/">Hurricane Prep</a></li>
+      <li><a href="https://thenaplesguy.com/home-watch-naples/">Home Watch</a></li>
+      <li><a href="https://thenaplesguy.com/real-estate/downsizing-for-seniors/">Moving &amp; Downsizing</a></li>
+    </ul></div>
+    <div><h2 class="lxf-h">The guide</h2><ul>
+      <li><a href="https://thenaplesguy.com/naples-resource-guide/">Naples Resource Guide</a></li>
+      <li><a href="https://thenaplesguy.com/about-me/">About Jeff</a></li>
+      <li><a href="https://thenaplesguy.com/ask-jeff/">Ask Jeff</a></li>
+      <li><a href="https://thenaplesguy.com/partner-with-us/#get-featured" data-ng-ev="partner_click">Get Featured</a></li>
+      <li><a href="https://thenaplesguy.com/partner-with-us/" data-ng-ev="partner_click">Partner With Us</a></li>
+      <li><a href="https://thenaplesguy.com/local-favorites/">Local Favorites</a></li>
+      <li><a href="https://thenaplesguy.com/submit-event/">Add Your Event</a></li>
+      <li><a href="https://g.page/r/CVjc3OuKh8qeEAI/review" target="_blank" rel="noopener">Leave a Google review</a></li>      <li><a href="https://www.facebook.com/thenaplesguy" target="_blank" rel="noopener noreferrer">Facebook</a></li>
+    </ul></div>
+  </div>
+    <div class="bot">
+    <p><a href="https://thenaplesguy.com/photo-credits/">Photo Credits</a> · <a href="https://thenaplesguy.com/privacy-policy/">Privacy</a> · <a href="https://thenaplesguy.com/terms/">Terms</a> · <a href="https://thenaplesguy.com/accessibility/">Accessibility</a></p>
+    <span>General information, not legal, financial or medical advice. &copy; 2026 thenaplesguy.com · Serving Naples to Fort Myers</span>
+  </div>
+</div></footer>
+<script>
+(function(){
+  var nodes=document.querySelectorAll('.reveal');
+  if(window.ngIoReveal){window.ngIoReveal(nodes,'in');}
+  else{
+    var vh=window.innerHeight||800;
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;var el=e.target;if(e.boundingClientRect.top<vh){el.style.transition='none';}el.classList.add('in');io.unobserve(el);});},{threshold:0,rootMargin:'1200px 0px'});
+    nodes.forEach(function(el){
+      var r=el.getBoundingClientRect();
+      if(r.top<vh){el.style.transition='none';el.classList.add('in');}else io.observe(el);
+    });
+  }
+  document.querySelectorAll('video.bg[data-desktop][data-mobile]').forEach(function(v){
+    if(v.closest('[data-hero-rotate]')) return;
+    var src = window.matchMedia('(max-width:700px)').matches ? v.dataset.mobile : v.dataset.desktop;
+    var s=document.createElement('source'); s.src=src; s.type='video/mp4';
+    v.appendChild(s); v.load();
+  });
+  (function(){
+    var root=document.querySelector('[data-hero-rotate]');
+    if(!root) return;
+    var clips;
+    try{ clips=JSON.parse(root.getAttribute('data-hero-rotate')||'[]'); }catch(e){ return; }
+    if(!clips.length) return;
+    var poster=root.querySelector('.hero-poster');
+    if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+      return;
+    }
+    var mobile=window.matchMedia('(max-width:700px)').matches;
+    var HOLD=7200, FADE=1200;
+    function srcOf(c){ return mobile ? c.mobile : c.desktop; }
+    function makeVid(){
+      var v=document.createElement('video');
+      v.className='bg';
+      v.muted=true; v.defaultMuted=true;
+      v.setAttribute('muted','');
+      v.playsInline=true;
+      v.setAttribute('playsinline','');
+      v.setAttribute('webkit-playsinline','');
+      v.preload='none';
+      v.setAttribute('aria-hidden','true');
+      v.tabIndex=-1;
+      return v;
+    }
+    var a=makeVid(), b=makeVid();
+    var glow=root.querySelector('.glow');
+    root.insertBefore(a, glow||root.firstChild);
+    root.insertBefore(b, glow||root.firstChild);
+    function load(v, clip, play){
+      v.pause();
+      while(v.firstChild) v.removeChild(v.firstChild);
+      v.removeAttribute('src');
+      var s=document.createElement('source');
+      s.src=srcOf(clip); s.type='video/mp4';
+      v.appendChild(s);
+      v.preload=play?'auto':'metadata';
+      v.load();
+      if(play){
+        var p=v.play();
+        if(p&&p.catch) p.catch(function(){});
+      }
+    }
+    var idx=0, onA=true;
+    load(a, clips[0], true);
+    a.classList.add('on');
+    if(poster){
+      var hide=function(){ poster.classList.add('off'); a.removeEventListener('playing', hide); };
+      a.addEventListener('playing', hide);
+    }
+    if(clips.length>1){
+      setTimeout(function(){ load(b, clips[1], false); }, 2000);
+    }
+    function fade(){
+      if(clips.length<2) return;
+      var incoming=onA?b:a, outgoing=onA?a:b;
+      var next=(idx+1)%clips.length;
+      if(!incoming.querySelector('source') || (incoming.querySelector('source')&&incoming.querySelector('source').src.indexOf(srcOf(clips[next]).split('/').pop())===-1)){
+        load(incoming, clips[next], true);
+      }else{
+        try{ incoming.currentTime=0; }catch(e){}
+        var p=incoming.play();
+        if(p&&p.catch) p.catch(function(){});
+      }
+      incoming.classList.add('on');
+      outgoing.classList.remove('on');
+      setTimeout(function(){
+        outgoing.pause();
+        try{ outgoing.currentTime=0; }catch(e){}
+        var upcoming=(idx+2)%clips.length;
+        load(outgoing, clips[upcoming], false);
+        onA=!onA;
+        idx=next;
+        window.setTimeout(fade, HOLD-FADE);
+      }, FADE+40);
+    }
+    if(clips.length>1) window.setTimeout(fade, HOLD-FADE);
+  })();
+  var chips=document.querySelectorAll('[data-comm-chip]');
+  var panels=document.querySelectorAll('[data-comm-panel]');
+  if(chips.length && panels.length){
+    chips.forEach(function(ch){
+      ch.addEventListener('click', function(ev){
+        ev.preventDefault();
+        chips.forEach(function(c){c.classList.remove('on');});
+        ch.classList.add('on');
+        var id=ch.getAttribute('data-comm-chip');
+        panels.forEach(function(p){p.hidden = p.getAttribute('data-comm-panel') !== id;});
+      });
+    });
+  }
+  document.querySelectorAll('.comm-q, #comm-q, #comm-q-page').forEach(function(q){
+    q.addEventListener('input', function(){
+      var term=(q.value||'').trim().toLowerCase();
+      var scope=q.closest('[data-comm-panel], section') || document;
+      scope.querySelectorAll('[data-name]').forEach(function(card){
+        var hit=!term || (card.getAttribute('data-name')||'').toLowerCase().indexOf(term)!==-1;
+        card.hidden=!hit;
+      });
+    });
+  });
+})();
+</script>
+<script type="speculationrules">
+{"prefetch":[{"source":"document","where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":["/wp-*.php","/wp-admin/*","/wp-content/uploads/*","/wp-content/*","/wp-content/plugins/*","/wp-content/themes/hello-naplesguy/*","/wp-content/themes/hello-elementor/*","/*\\?(.+)"]}},{"not":{"selector_matches":"a[rel~=\"nofollow\"]"}},{"not":{"selector_matches":".no-prefetch, .no-prefetch a"}}]},"eagerness":"conservative"}]}
+</script>
+		<script>
+		( function ( body ) {
+			'use strict';
+			body.className = body.className.replace( /\btribe-no-js\b/, 'tribe-js' );
+		} )( document.body );
+		</script>
+		<script> /* <![CDATA[ */var tribe_l10n_datatables = {"aria":{"sort_ascending":": activate to sort column ascending","sort_descending":": activate to sort column descending"},"length_menu":"Show _MENU_ entries","empty_table":"No data available in table","info":"Showing _START_ to _END_ of _TOTAL_ entries","info_empty":"Showing 0 to 0 of 0 entries","info_filtered":"(filtered from _MAX_ total entries)","zero_records":"No matching records found","search":"Search:","all_selected_text":"All items on this page were selected. ","select_all_link":"Select all pages","clear_selection":"Clear Selection.","pagination":{"all":"All","next":"Next","previous":"Previous"},"select":{"rows":{"0":"","_":": Selected %d rows","1":": Selected 1 row"}},"datepicker":{"dayNames":["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],"dayNamesShort":["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],"dayNamesMin":["S","M","T","W","T","F","S"],"monthNames":["January","February","March","April","May","June","July","August","September","October","November","December"],"monthNamesShort":["January","February","March","April","May","June","July","August","September","October","November","December"],"monthNamesMin":["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],"nextText":"Next","prevText":"Prev","currentText":"Today","closeText":"Done","today":"Today","clear":"Clear"}};/* ]]> */ </script>			<script>
+				( () => {
+					const lazyloadRunObserver = () => {
+						const lazyloadBackgrounds = document.querySelectorAll( `.e-con.e-parent:not(.e-lazyloaded)` );
+						const lazyloadBackgroundObserver = new IntersectionObserver( ( entries ) => {
+							entries.forEach( ( entry ) => {
+								if ( entry.isIntersecting ) {
+									let lazyloadBackground = entry.target;
+									if( lazyloadBackground ) {
+										lazyloadBackground.classList.add( 'e-lazyloaded' );
+									}
+									lazyloadBackgroundObserver.unobserve( entry.target );
+								}
+							});
+						}, { rootMargin: '200px 0px 200px 0px' } );
+						lazyloadBackgrounds.forEach( ( lazyloadBackground ) => {
+							lazyloadBackgroundObserver.observe( lazyloadBackground );
+						} );
+					};
+					const events = [
+						'DOMContentLoaded',
+						'elementor/lazyload/observe',
+					];
+					events.forEach( ( event ) => {
+						document.addEventListener( event, lazyloadRunObserver );
+					} );
+				} )();
+			</script>
+			<script data-wp-strategy="defer" defer id="ng-speed-r43-js" src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/js/speed-r43.js?ver=2026-12-14-strip-r105.202612140818.1797254423&#038;nocache=1"></script>
+<script id="tng-registrations-front-js-extra">
+var tngReg = {"tiles":"\u003Cnav class=\"tng-fe-tiles\" id=\"tng-fe-tiles\" aria-label=\"Family Calendar shortcuts\"\u003E\n  \u003Ca class=\"tng-fe-tile tile-toddlers\" href=\"https://thenaplesguy.com/family-events/?filter=toddlers#fe-list\"\u003E\n    \u003Cspan class=\"tng-fe-tile-label\"\u003EToddlers\u003C/span\u003E\n    \u003Cspan class=\"tng-fe-tile-sub\"\u003EAges 0\u20133 on the Family Calendar\u003C/span\u003E\n  \u003C/a\u003E\n  \u003Ca class=\"tng-fe-tile tile-sports\" href=\"https://thenaplesguy.com/registrations/#classes-sports\"\u003E\n    \u003Cspan class=\"tng-fe-tile-label\"\u003EClasses & Sports\u003C/span\u003E\n    \u003Cspan class=\"tng-fe-tile-sub\"\u003ESign-ups open now\u003C/span\u003E\n  \u003C/a\u003E\n  \u003Ca class=\"tng-fe-tile tile-camps\" href=\"https://thenaplesguy.com/registrations/#camps\"\u003E\n    \u003Cspan class=\"tng-fe-tile-label\"\u003ECamps\u003C/span\u003E\n    \u003Cspan class=\"tng-fe-tile-sub\"\u003EWinter, spring & summer\u003C/span\u003E\n  \u003C/a\u003E\n\u003C/nav\u003E","openButton":"\u003Ca class=\"btn coral tng-reg-open-btn\" id=\"tng-reg-open-btn\" href=\"https://thenaplesguy.com/registrations/\"\u003ERegistrations Open\u003C/a\u003E","toddlersUrl":"https://thenaplesguy.com/family-events/?filter=toddlers#fe-list","regUrl":"https://thenaplesguy.com/registrations/","toddlerIds":[3352,1283,1285,1286,1287,845,1161,1166,2316,2318,2320,1167,1164,837,1171,2191,3573,2399,2242,2400,2246,2261,2263,2270,2418,3368,2272,2276,2447,3603,2458,2482,2530],"isHome":"1","isFamily":""};
+//# sourceURL=tng-registrations-front-js-extra
+</script>
+<script data-wp-strategy="defer" defer id="tng-registrations-front-js" src="https://thenaplesguy.com/wp-content/plugins/tng-event-sync/assets/registrations-front.js?ver=1.1.1&#038;nocache=1"></script>
+<script data-wp-strategy="defer" defer id="hello-theme-frontend-js" src="https://thenaplesguy.com/wp-content/themes/hello-elementor/assets/js/hello-frontend.js?ver=3.5.2&#038;nocache=1"></script>
+<script data-wp-strategy="defer" defer id="ng-ga-events-js" src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/js/ng-ga-events.js?ver=2026-12-14-strip-r105.202612140818.1797254423&#038;nocache=1"></script>
+<script data-wp-strategy="defer" defer id="ng-fresh-r56-js" src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/js/ng-fresh-r56.js?ver=2026-12-14-strip-r105.202612140818.1797254423&#038;nocache=1"></script>
+<script id="ng-leads-js-before">
+window.ngLeadEvents={"contact":["form_submit","generate_lead"],"event":["form_submit"],"website":["form_submit","generate_lead","quote_request"],"checklist":["form_submit","generate_lead","checklist_download"],"moving":["form_submit","generate_lead"],"comps":["form_submit","generate_lead"],"records":["form_submit","generate_lead"],"program":["form_submit"],"tour":["form_submit","generate_lead"],"worth":["form_submit","generate_lead"],"listings":["form_submit","generate_lead"],"quiz":["form_submit","generate_lead"],"tip":["form_submit"]};
+//# sourceURL=ng-leads-js-before
+</script>
+<script data-wp-strategy="defer" defer id="ng-leads-js" src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/js/ng-leads.js?ver=2026-12-14-strip-r105.202612140818.1797254423&#038;nocache=1"></script>
+<script data-wp-strategy="defer" defer id="ng-engage-js" src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/js/ng-engage.js?ver=2026-12-14-strip-r105.202612140818.1797254423&#038;nocache=1"></script>
+<script id="ng-leads-r48-js-before">
+window.ngR48={"tel":"tel:+16095758626","phone":"609-575-8626","book":"https:\/\/calendly.com\/silberman-jeffreyscott\/moving-to-naples-call-15-min","bookCal":true,"bookLabel":"Book a 15-minute moving call","areas":{"old-naples":{"name":"Old Naples","url":"https:\/\/thenaplesguy.com\/real-estate\/neighborhoods\/old-naples\/","blurb":"Walkable streets near the beach and Fifth Avenue. A starting point if being close to the Gulf and downtown is the priority."},"park-shore":{"name":"Park Shore","url":"https:\/\/thenaplesguy.com\/real-estate\/neighborhoods\/park-shore\/","blurb":"Between the Gulf and US-41, with Venetian Village and a mix of condominiums and single-family streets close to the water."},"pelican-bay":{"name":"Pelican Bay","url":"https:\/\/thenaplesguy.com\/real-estate\/neighborhoods\/pelican-bay\/","blurb":"A planned community west of Tamiami Trail with beach tram access, walking paths, and club amenities."},"vanderbilt-beach":{"name":"Vanderbilt Beach","url":"https:\/\/thenaplesguy.com\/real-estate\/neighborhoods\/vanderbilt-beach\/","blurb":"A North Naples Gulf strip with beach access, Mercato nearby, and a mix of high-rises and lower-rise streets."},"north-naples":{"name":"North Naples","url":"https:\/\/thenaplesguy.com\/real-estate\/neighborhoods\/north-naples\/","blurb":"A broad Collier area from the beaches inland toward I-75, with many communities, shopping, and a range of home types."},"golden-gate":{"name":"Golden Gate","url":"https:\/\/thenaplesguy.com\/where-to-live-in-golden-gate-estates\/","blurb":"Golden Gate Estates is known for larger lots and a quieter, more rural feel inland. Golden Gate City is a tighter-grid option closer to town \u2014 see both guides if space is the priority."},"bonita-springs":{"name":"Bonita Springs","url":"https:\/\/thenaplesguy.com\/where-to-live-in-bonita-springs\/","blurb":"In Lee County, between Naples and Estero, with its own beach, downtown, and a mix of neighborhoods on both sides of US-41."},"estero":{"name":"Estero","url":"https:\/\/thenaplesguy.com\/where-to-live-in-estero\/","blurb":"North of Bonita along the I-75 \/ Coconut Point corridor, with planned communities, shopping, and a shorter hop toward the airport."},"ave-maria":{"name":"Ave Maria","url":"https:\/\/thenaplesguy.com\/where-to-live-in-ave-maria\/","blurb":"A planned inland town in eastern Collier with a town center, golf, and newer construction. A longer drive to the Gulf."},"san-carlos-park":{"name":"San Carlos Park","url":"https:\/\/thenaplesguy.com\/where-to-live-in-south-fort-myers\/","blurb":"A Lee County area near south Fort Myers and Estero, often considered when space and a lower entry price are the priority. This site\u2019s closest area guide is South Fort Myers."},"fort-myers":{"name":"Fort Myers","url":"https:\/\/thenaplesguy.com\/where-to-live-in-south-fort-myers\/","blurb":"This site covers the south Fort Myers side of the service area (not North Fort Myers or Cape Coral), with access toward I-75 and the airport."},"naples":{"name":"Naples (overview)","url":"https:\/\/thenaplesguy.com\/where-to-live-in-naples\/","blurb":"A wide look at Naples as a whole \u2014 useful if you are still comparing waterfront streets with inland neighborhoods."}},"action":"https:\/\/thenaplesguy.com\/wp-admin\/admin-post.php"};
+//# sourceURL=ng-leads-r48-js-before
+</script>
+<script data-wp-strategy="defer" defer id="ng-leads-r48-js" src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/js/leads-r48.js?ver=2026-12-14-strip-r105.202612140818.1797254423&#038;nocache=1"></script>
+<script data-wp-strategy="defer" defer id="ng-features-js" src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/js/ng-features.js?ver=1797254423&#038;nocache=1"></script>
+<script id="ng-app-js-before">
+window.NG_APP={"b":"2026-12-14-strip-r105.202612140818","icon":"https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/pwa/icon-96.png","sw":"/?ng-sw=2026-12-14-strip-r105.202612140818"};
+//# sourceURL=ng-app-js-before
+</script>
+<script data-wp-strategy="defer" defer id="ng-app-js" src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/js/ng-app.js?ver=2026-12-14-strip-r105.202612140818.1797254423&#038;nocache=1"></script>
+<script data-wp-strategy="defer" defer id="ng-rest-r9-js" src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/js/rest-r9.js?ver=1797254423&#038;nocache=1"></script>
+<script data-wp-strategy="defer" defer id="ng-showcase-js" src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/js/ng-showcase.js?ver=1797254423&#038;nocache=1"></script>
+<script data-wp-strategy="defer" defer id="ng-fx-js" src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/js/ng-fx.js?ver=1797254423&#038;nocache=1"></script>
+<script data-wp-strategy="defer" defer id="ng-wow-js" src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/wow/wow.js?ver=r30.1797254424&#038;nocache=1"></script>
+<script data-wp-strategy="defer" defer id="ng-r42-wow-js" src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/js/r42-wow.js?ver=1797254423&#038;nocache=1"></script>
+<script data-wp-strategy="defer" defer id="ng-luxe-js" defer src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/luxe/luxe.js?ver=1797254423&#038;nocache=1"></script>
+<script data-wp-strategy="defer" defer id="ng-luxe-places-js" defer src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/luxe/luxe-places.js?ver=1797254423&#038;nocache=1"></script>
+<script id="ng-ask-js-before">
+window.ngAsk={"idx":"https://thenaplesguy.com/wp-json/ng/v1/ask-index","wx":"https://thenaplesguy.com/wp-json/ng/v1/naples-weather","wk":"https://thenaplesguy.com/wp-json/ng/v1/weekend-strip","v":"2026-12-14-strip-r105.202612140818","tel":"+16095758626","telL":"Call or Text Jeff at 609-575-8626","cal":"https://thenaplesguy.com/wp-json/ng/v1/cal","home":1,"ask":"https://thenaplesguy.com/ask-jeff/"};
+//# sourceURL=ng-ask-js-before
+</script>
+<script data-wp-strategy="defer" defer id="ng-ask-js" src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/js/ng-ask.js?ver=2026-12-14-strip-r105.202612140818.1797254423&#038;nocache=1"></script>
+<script data-wp-strategy="defer" defer id="ng-speed-scroll-r71-js" src="https://thenaplesguy.com/wp-content/themes/hello-naplesguy/assets/js/speed-scroll-r71.js?ver=2026-12-14-strip-r105.202612140818.1797254423&#038;nocache=1"></script>
+<script>
+(function(){
+  var src='https://assets.mailerlite.com/js/universal.js';
+  function already(){
+    return !!document.querySelector('script[src*="assets.mailerlite.com/js/universal.js"]');
+  }
+  var done=false;
+  function loadMl(){
+    if (done || already()) { done=true; return; }
+    done=true;
+    var l=document.createElement('script');
+    l.async=true;
+    l.src=src;
+    (document.head||document.body).appendChild(l);
+  }
+  function afterLoadIdle(){
+    setTimeout(loadMl, 15000);
+  }
+  var evs=['pointerdown','keydown','touchstart'];
+  function onFirst(){
+    evs.forEach(function(e){ window.removeEventListener(e, onFirst, {capture:true}); });
+    loadMl();
+  }
+  evs.forEach(function(e){ window.addEventListener(e, onFirst, {capture:true,passive:true}); });
+  if (document.readyState==='complete') { afterLoadIdle(); }
+  else { window.addEventListener('load', afterLoadIdle); }
+})();
+</script>
+	<script>(function(){var c=document.querySelector("[data-r31-cmp]");if(c){var R={};try{R=JSON.parse(c.querySelector("[data-r31-rows]").textContent);}catch(e){}function cells(r){return[r.n,r.a,r.h,r.c,r.g,r.gt,r.f,r.b!==null?"about "+r.b+" min":"Ask"];}c.querySelectorAll("select").forEach(function(s){s.addEventListener("change",function(){var k=s.getAttribute("data-s"),r=R[s.value];if(!r)return;cells(r).forEach(function(v,i){var o=c.querySelector('[data-o="'+k+i+'"]');if(o)o.textContent=v;});});});}document.querySelectorAll("[data-r31-care]").forEach(function(a){a.addEventListener("click",function(e){var box=document.getElementById("care-finder");if(!box)return;var b=box.querySelector('[data-step="start"] [data-go="'+a.getAttribute("data-r31-care")+'"]');if(!b)return;e.preventDefault();box.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});setTimeout(function(){b.click();},60);});});})();</script>
+<script id="ng-t100-js">/* r100: hide dated tips after their last day (New York time) in a cached page; open the form on #local-tip-form; GA on a sent tip. */
+(function(){
+  var t;try{t=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}catch(e){return;}
+  var n=document.querySelectorAll('[data-t100-exp]');
+  for(var i=0;i<n.length;i++){if(t>n[i].getAttribute('data-t100-exp')){n[i].hidden=true;}}
+  if(location.hash==='#local-tip-form'){var f=document.getElementById('local-tip-form');if(f){f.open=true;}}
+  var m=/[?&]tip=(sent)\b/.exec(location.search||'');
+  if(m){try{if(typeof gtag==='function'){gtag('event','form_submit',{form_name:'tip',page_path:location.pathname});}var u=new URL(location.href);u.searchParams.delete('tip');history.replaceState(history.state,'',u.pathname+(u.search||'')+u.hash);}catch(e){}}
+})();
+</script></body>
+</html>
